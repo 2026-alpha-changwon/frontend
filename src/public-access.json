@@ -1,0 +1,223 @@
+{
+  "stopSourceRows": 3526,
+  "validStopRows": 3526,
+  "sha256": {
+    "stops": "908810b0968956c2cfee39691ee17a5735e9c2f9b2655736c18a42442eda346d",
+    "crossings": "a53144973c6ae98e814b00890eaa7d45a36af4c9e8422528bfd10d46be87187a",
+    "schools": "0e333a033da757166e9de2761151e65ea4667016f2b89a2bb43b665379a5aa7f"
+  },
+  "crossings": {
+    "웅남동": {
+      "rows": 22,
+      "present": 1,
+      "curbKnown": 1,
+      "lowered": 1
+    },
+    "중앙동": {
+      "rows": 25,
+      "present": 10,
+      "curbKnown": 10,
+      "lowered": 10
+    },
+    "용지동": {
+      "rows": 6,
+      "present": 5,
+      "curbKnown": 5,
+      "lowered": 5
+    },
+    "가음정동": {
+      "rows": 30,
+      "present": 12,
+      "curbKnown": 12,
+      "lowered": 12
+    },
+    "상남동": {
+      "rows": 4,
+      "present": 2,
+      "curbKnown": 2,
+      "lowered": 2
+    },
+    "성주동": {
+      "rows": 181,
+      "present": 56,
+      "curbKnown": 56,
+      "lowered": 56
+    },
+    "사파동": {
+      "rows": 2,
+      "present": 0,
+      "curbKnown": 0,
+      "lowered": 0
+    }
+  },
+  "sites": [
+    {
+      "id": "meal-banji",
+      "dong": "반송동",
+      "name": "반지복지회관 무료급식소",
+      "address": "경상남도 창원시 성산구 반지로15번길 16 (반지동)",
+      "lat": 35.24102531,
+      "lng": 128.6587889,
+      "type": "무료급식소",
+      "date": "2026-09-17",
+      "stops": [
+        {
+          "id": "379006084",
+          "number": "114247",
+          "name": "창원컨벤션센터",
+          "direction": "시티7 방면",
+          "lat": 35.23922073,
+          "lng": 128.6579388,
+          "metres": 215,
+          "within500m": true
+        },
+        {
+          "id": "379006083",
+          "number": "114246",
+          "name": "창원컨벤션센터",
+          "direction": "문성고등학교 방면",
+          "lat": 35.23926023,
+          "lng": 128.6575222,
+          "metres": 227,
+          "within500m": true
+        },
+        {
+          "id": "379000630",
+          "number": "106501",
+          "name": "반지사거리",
+          "direction": "지귀상가 방면",
+          "lat": 35.24239932,
+          "lng": 128.6611672,
+          "metres": 265,
+          "within500m": true
+        }
+      ]
+    },
+    {
+      "id": "meal-sapa",
+      "dong": "사파동",
+      "name": "사파복지회관 무료급식소",
+      "address": "경상남도 창원시 성산구 창이대로707번길 12-20 (사파동)",
+      "lat": 35.22130727,
+      "lng": 128.7026734,
+      "type": "무료급식소",
+      "date": "2026-09-17",
+      "stops": [
+        {
+          "id": "379000895",
+          "number": "219107",
+          "name": "사파동",
+          "direction": "창원축구센터.법원 방면",
+          "lat": 35.22107805,
+          "lng": 128.7012886,
+          "metres": 128,
+          "within500m": true
+        },
+        {
+          "id": "379000893",
+          "number": "219106",
+          "name": "사파동",
+          "direction": "사파동성아파트 방면",
+          "lat": 35.2212467,
+          "lng": 128.7008441,
+          "metres": 166,
+          "within500m": true
+        },
+        {
+          "id": "379005771",
+          "number": "219124",
+          "name": "창원축구센터",
+          "direction": "0",
+          "lat": 35.2225009,
+          "lng": 128.704351,
+          "metres": 202,
+          "within500m": true
+        }
+      ]
+    },
+    {
+      "id": "school-용지동",
+      "dong": "용지동",
+      "name": "한빛실버교육원",
+      "type": "노인교실",
+      "address": "경상남도 창원시 성산구 신월로6번길 13-15 (신월동)",
+      "date": "2026-01-02",
+      "lat": 35.2245,
+      "lng": 128.6851,
+      "stops": [
+        {
+          "id": "379006095",
+          "number": "114258",
+          "name": "상남시장(은아아파트)",
+          "direction": "시민생활체육관 방면",
+          "lat": 35.22439633,
+          "lng": 128.6856159,
+          "metres": 48,
+          "within500m": true
+        },
+        {
+          "id": "379006096",
+          "number": "114259",
+          "name": "상남시장(은아아파트)",
+          "direction": "창원시청(정우상가)\t 방면",
+          "lat": 35.22505821,
+          "lng": 128.6846823,
+          "metres": 73,
+          "within500m": true
+        },
+        {
+          "id": "379000871",
+          "number": "208906",
+          "name": "수협경남금융본부",
+          "direction": "창원중부경찰서 방면",
+          "lat": 35.22366235,
+          "lng": 128.6830257,
+          "metres": 210,
+          "within500m": true
+        }
+      ]
+    },
+    {
+      "id": "school-사파동",
+      "dong": "사파동",
+      "name": "은총대학",
+      "type": "노인교실",
+      "address": "경상남도 창원시 성산구 동산로 168 (사파동)",
+      "date": "2026-01-02",
+      "lat": 35.2065,
+      "lng": 128.7032,
+      "stops": [
+        {
+          "id": "379001141",
+          "number": "200406",
+          "name": "남산초등학교",
+          "direction": "대방동종점 방면",
+          "lat": 35.20602543,
+          "lng": 128.7028262,
+          "metres": 63,
+          "within500m": true
+        },
+        {
+          "id": "379001153",
+          "number": "200405",
+          "name": "남산초등학교",
+          "direction": "피오르빌아파트 방면",
+          "lat": 35.20549043,
+          "lng": 128.7033702,
+          "metres": 113,
+          "within500m": true
+        },
+        {
+          "id": "379005462",
+          "number": "200409",
+          "name": "대방동종점",
+          "direction": "남산초등학교 방면",
+          "lat": 35.20373194,
+          "lng": 128.7044009,
+          "metres": 327,
+          "within500m": true
+        }
+      ]
+    }
+  ]
+}
