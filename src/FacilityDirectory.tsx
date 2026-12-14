@@ -29,6 +29,8 @@ interface RowProps {
 
 function FacilityRow({ facility, selected, select }: RowProps) {
   const { name } = facility;
+  const hours = facility.hours?.trim();
+  const phone = facility.phone?.trim();
   const link = naverPlaceLink(facility);
   const sourceLink = facility.sourceUrl && /^https:\/\//i.test(facility.sourceUrl) ? facility.sourceUrl : null;
 
@@ -49,8 +51,8 @@ function FacilityRow({ facility, selected, select }: RowProps) {
       </td>
       <td data-label={columns[2]}><span>{facility.address || '미제공'}</span></td>
       <td data-label={columns[3]}>
-        <span>{facility.hours || facility.missing?.opening_hours || '미제공'}</span>
-        <small className="score">{facility.phone || facility.missing?.phone || '미제공'}</small>
+        <span>{hours || phone || '미제공'}</span>
+        {hours && phone && <small className="score">{phone}</small>}
       </td>
       <td data-label={columns[4]}>
         {link ? (
