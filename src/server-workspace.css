@@ -99,6 +99,18 @@
 .case-facts dt, .case-facts small { font-size: var(--text-sm); color: var(--muted); line-height: 1.55 }
 .case-facts dd { margin-top: var(--space-2xs); font-size: .9375rem }
 .case-facts small { display: block }
+.nearby > summary { font-size: var(--text-title); font-weight: 700 }
+.nearby[open] > summary { margin-bottom: var(--form-gap) }
+.nearby-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--layout-gap);
+  margin-block: var(--section-gap);
+}
+.nearby-groups ul { margin: 0; padding: 0; list-style: none }
+.nearby-groups h3 { margin-bottom: var(--space-xs) }
+.nearby-groups li { display: flex; justify-content: space-between; gap: var(--form-gap); padding-block: var(--space-xs); border-top: 1px solid var(--line) }
+.nearby-groups strong { color: var(--accent-dark); white-space: nowrap }
 
 .risk-layout { display: grid; grid-template-columns: minmax(13rem,1fr) minmax(0,2fr); gap: var(--layout-gap) }
 .risk-reading { display: flex; flex-direction: column; gap: var(--space-sm); background: var(--surface); padding: var(--section-gap); color: var(--ink); border-radius: var(--control-radius) }

@@ -25,7 +25,6 @@ export const facilitySources = {
 };
 
 const sourcesByType = {
-  경로당: facilitySources.halls,
   마을회관: facilitySources.halls,
   그늘막쉼터: facilitySources.shade,
   건강증진센터: facilitySources.health

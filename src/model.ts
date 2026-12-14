@@ -62,6 +62,7 @@ export interface ClientDetail extends Client {
   benefits?: {
     benefit_id: string;
     benefit_name: string;
+    support_status?: string;
     receipt_status: string;
     receipt_evidence?: string | null;
     receipt_verified_at?: string | null;
@@ -96,10 +97,12 @@ export interface Plan {
   batch_as_of_at?: string | null;
   last_success_at?: string | null;
   needs_benefit_review?: boolean;
-  recommendation_version?: string;
-  basis_reviewed?: boolean | null;
-  reviewed_by?: Worker | null;
-  reviewed_at?: string | null;
+  evidence_review?: {
+    reviewed: boolean;
+    reviewer_id: string | null;
+    reviewed_at: string | null;
+    recommendation_version: number;
+  } | null;
   recommendation_reason?: string | null;
   scheduled_at: string | null;
   defer_reason: string | null;
@@ -154,6 +157,7 @@ export type HistoryEvent = HistoryBase & ({
   detail: {
     channel: 'VISIT' | 'PHONE';
     result: 'SUCCESS' | 'FAILED' | 'REFUSED';
+    version_code?: string;
     answers?: Answer[];
     crisis_recorded_at?: string | null;
     memo: string | null;

@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { CalendarCheck2, ClipboardPenLine, History, MapPin, UserRound } from 'lucide-react';
 import { CaseFacts, EventDetail } from './CaseEvidence';
 import { canLinkPlan } from './ContactConflict';
-import { ContactForm, ContactReceipt, NextCheck, type SavedContact } from './ContactForm';
+import { ContactForm, ContactReceipt, type SavedContact } from './ContactForm';
+import { LatestCheck, NextCheck } from './ContactAdvice';
 import { Review } from './PlanReview';
 import { RiskPanel } from './RiskPanel';
 import { Benefits, ClientReferrals } from './ServerServices';
-import { features } from './integration';
+import { NearbyResources } from './NearbyResources';
 import { clientPath, stamp, type ClientDetail, type HistoryEvent, type Plan } from './model';
 import { canLeave, Feedback, Pages, useData, type Remote } from './serverShared';
 import type { ContactSheet } from './workspace';
@@ -56,14 +57,16 @@ function ProfileHeader({ client }: { client: ClientDetail }) {
 }
 
 interface HistoryProps {
+  clientId: string;
+  savedContactId?: string;
   history: Remote<{ items: HistoryEvent[]; total: number }>;
   page: number;
   setPage: (page: number) => void;
-  open: (tab: 'benefits' | 'referral', id: string) => void;
+  open: (tab: 'benefits' | 'referral', focus?: string, contactId?: string) => void;
   retry: () => void;
 }
 
-function ActivityHistory({ history, page, setPage, open, retry }: HistoryProps) {
+function ActivityHistory({ history, page, setPage, open, retry, clientId, savedContactId }: HistoryProps) {
   const data = history.value;
 
   return (
@@ -76,7 +79,21 @@ function ActivityHistory({ history, page, setPage, open, retry }: HistoryProps) 
         ? (
           <>
             {data.items.length
-              ? data.items.map(event => <EventDetail key={event.event_type + event.event_id} event={event} open={open} />)
+              ? data.items.map(event => (
+                <EventDetail key={event.event_type + event.event_id} event={event} open={open}>
+                  {event.event_type === 'CONTACT' && event.event_id !== savedContactId && (
+                    <>
+                      <NextCheck clientId={clientId} contactId={event.event_id} />
+                      <div className="actions">
+                        {event.detail.result === 'SUCCESS' && (
+                          <button className="btn" onClick={() => open('benefits', undefined, event.event_id)}>혜택 기록</button>
+                        )}
+                        <button className="btn" onClick={() => open('referral', undefined, event.event_id)}>부서 연계</button>
+                      </div>
+                    </>
+                  )}
+                </EventDetail>
+              ))
               : <p className="profile-empty">저장된 확인 이력이 없습니다.</p>}
             {(data.total > 20 || page > 1) && <Pages page={page} total={data.total} set={setPage} />}
           </>
@@ -119,7 +136,7 @@ function PlanEditor({ plan, planState, retry, done }: ReviewProps) {
   if (!planState.value) return <Feedback error={planState.error} retry={retry} />;
   if (!plan) return <p>선택한 주간에 생성된 계획이 없습니다.</p>;
   if (plan.execution_status === 'CONFIRMED') return <p>확인 완료된 계획입니다.</p>;
-  return <Review p={plan} done={done} />;
+  return <Review p={plan} done={done} retry={retry} />;
 }
 
 export function Profile({
@@ -172,8 +189,7 @@ export function Profile({
   );
   const client = detail.value;
   if (!client) return <>{saved}<Feedback error={detail.error} retry={retry} /></>;
-  const successful = receipt?.result === 'SUCCESS';
-  const showNextCheck = features.nextCheck && (tab === 'summary' || tab === 'history' && successful);
+  const showSavedAdvice = receipt && (tab === 'history' || tab === 'benefits' && contactId === receipt.contact_id);
   const serviceKey = (contactId ?? '') + (target ?? '');
 
   return (
@@ -205,13 +221,7 @@ export function Profile({
           </button>
         ))}
       </div>
-      {showNextCheck && (
-        <NextCheck
-          client={client}
-          contactId={successful ? receipt.contact_id : undefined}
-          done={() => onSaved('다음 확인일을 변경했습니다.')}
-        />
-      )}
+      {showSavedAdvice && <NextCheck key={receipt.contact_id} clientId={id} contactId={receipt.contact_id} />}
       {tab === 'summary' && (
         <>
           <div className="profile-overview">
@@ -223,7 +233,9 @@ export function Profile({
                 : <p>제공된 근거가 없습니다.</p>}
             </section>
           </div>
+          {client.last_attempt_at && <LatestCheck clientId={id} />}
           <CaseFacts d={client} />
+          <NearbyResources clientId={id} revision={rev} />
         </>
       )}
       {tab === 'benefits' && (
@@ -231,12 +243,14 @@ export function Profile({
           key={serviceKey}
           path={path}
           focus={target}
+          initialContact={contactId}
           saved={receipt?.contact_id === contactId ? receipt : undefined}
           onSaved={() => onSaved('혜택 지원 행동을 저장했습니다.')}
         />
       )}
       {tab === 'referral' && (
         <ClientReferrals
+          clientId={id}
           key={serviceKey}
           path={path}
           focus={target}
@@ -245,7 +259,15 @@ export function Profile({
         />
       )}
       {tab === 'history' && (
-        <ActivityHistory history={history} page={page} setPage={setPage} open={change} retry={retry} />
+        <ActivityHistory
+          history={history}
+          page={page}
+          setPage={setPage}
+          open={change}
+          retry={retry}
+          clientId={id}
+          savedContactId={receipt?.contact_id}
+        />
       )}
       {tab === 'record' && (
         <section className="profile-card profile-record">

@@ -1,58 +1,50 @@
 import { useState } from 'react';
-import { features, routes } from './integration';
-import { stamp } from './model';
-import { Feedback, useData } from './serverShared';
-import { FacilityDirectory, type Facility } from './FacilityDirectory';
-import { WeatherPanel } from './WeatherPanel';
+import { hasValue, type Indicator, type RegionIndicators } from './regionData';
 
 export { FacilityDirectory, filterFacilities, type Facility } from './FacilityDirectory';
 export { WeatherCard, WeatherPreview, WeatherPanel } from './WeatherPanel';
 
-interface Indicator {
+interface Comparable {
   name: string;
   value: number | null;
   unit: string;
-  numerator?: number | null;
   denominator?: number | null;
-  reference_date: string;
-  source_label: string;
-  source_url?: string;
-  reason?: string;
+  reference_date?: string | null;
+  source_label?: string;
 }
 
 interface Area {
   code: string;
   name: string;
-  reference_date?: string;
-  assignment?: {
-    assigned_count: number;
-    high_count: number;
-    worker_count: number;
-    queried_at: string;
+  indicators: Comparable[];
+}
+
+export function comparisonArea({ region, public_indicators }: RegionIndicators): Area {
+  return {
+    code: region.code,
+    name: region.name,
+    indicators: public_indicators.map(item => ({
+      name: item.label,
+      value: item.value,
+      denominator: item.denominator,
+      unit: item.unit,
+      reference_date: item.source?.reference_date || item.source?.reference_month,
+      source_label: item.source?.source
+    }))
   };
-  indicators: Indicator[];
-  facilities: Facility[] | null;
-}
-
-interface Overview {
-  districts: (Area & { dongs: Area[] })[];
-}
-
-function hasValue(indicator?: Indicator): indicator is Indicator & { value: number } {
-  return indicator?.value != null && indicator.denominator !== 0;
 }
 
 function compareDongs(dongs: Area[], type: string) {
   const rows = dongs.map(dong => {
     const indicator = dong.indicators.find(item => item.name === type);
-    const value = hasValue(indicator) ? indicator.value : null;
+    const value = indicator && hasValue(indicator) ? indicator.value : null;
     return { dong, indicator, value };
   });
   const available = rows.filter(row => row.value !== null);
   const baseline = available[0]?.indicator;
   const comparable = !!baseline?.reference_date && available.every(({
     indicator
-  }) => indicator?.reference_date === baseline.reference_date && indicator.unit === baseline.unit);
+  }) => indicator?.reference_date === baseline.reference_date && indicator?.unit === baseline.unit);
   const ranks = new Map<number, number>();
 
   if (comparable) {
@@ -100,7 +92,7 @@ export function AreaComparison({ dongs, select }: { dongs: Area[]; select: (code
                 <td data-label={columns[1]}>
                   <button type="button" className="btn text" onClick={() => select(dong.code)}>{dong.name}</button>
                 </td>
-                <td data-label={columns[2]}>{hasValue(indicator) ? indicator.value + indicator.unit : '자료 없음'}</td>
+                <td data-label={columns[2]}>{indicator && value != null ? value.toLocaleString('ko-KR') + indicator.unit : '자료 없음'}</td>
                 <td data-label={columns[3]}>{indicator?.reference_date || '미제공'}</td>
                 <td data-label={columns[4]}>{indicator?.source_label || '미제공'}</td>
               </tr>
@@ -112,103 +104,29 @@ export function AreaComparison({ dongs, select }: { dongs: Area[]; select: (code
   );
 }
 
-function IndicatorDetails({ indicator }: { indicator: Indicator }) {
-  const { source_url, source_label } = indicator;
-  const source = source_url && /^https?:\/\//i.test(source_url)
-    ? (
-      <a className="source-link" href={source_url} target="_blank" rel="noreferrer">{source_label}</a>
-    )
-    : source_label;
-
+export function IndicatorDetails({ indicator }: { indicator: Indicator }) {
+  const { value, source, rank, ranked_regions } = indicator;
+  const available = value != null && hasValue(indicator);
+  const reference = source?.reference_date ?? source?.reference_month;
+  const showRatio = indicator.numerator != null || indicator.denominator != null;
   return (
     <details>
       <summary>
-        <span>{indicator.name}</span>
-        <strong>
-          {hasValue(indicator) ? indicator.value.toLocaleString('ko-KR') + indicator.unit : '자료 없음'}
+        <span>{indicator.label}</span>
+        <strong className={available ? undefined : 'missing'}>
+          {available ? value.toLocaleString('ko-KR') + indicator.unit : '자료 없음'}
         </strong>
       </summary>
       <p className="indicator-source">
-        <span>분자 {indicator.numerator ?? '미제공'}</span>
-        <span>분모 {indicator.denominator ?? '미제공'}</span>
-        {indicator.reason && <span>{indicator.reason}</span>}
-        <span>{indicator.reference_date}</span>
-        <span>{source}</span>
+        <span>{indicator.definition}</span>
+        {showRatio && <span>분자 {indicator.numerator?.toLocaleString('ko-KR') ?? '미제공'} · 분모 {indicator.denominator?.toLocaleString('ko-KR') ?? '미제공'}</span>}
+        {available && rank != null && ranked_regions != null && <span>창원시 같은 단위 지역 {ranked_regions}곳 중 {rank}위</span>}
+        {indicator.missing_reason && <span>{indicator.missing_reason}</span>}
+        {reference && <span>기준 {reference}</span>}
+        {source && (/^https?:\/\//i.test(source.source_url)
+          ? <a className="source-link" href={source.source_url} target="_blank" rel="noreferrer">{source.source}</a>
+          : <span>{source.source}</span>)}
       </p>
     </details>
-  );
-}
-
-function AreaIndicators({ area, revision }: { area: Area; revision: number }) {
-  return (
-    <div className="panel-body area-indicators">
-      <p className="tiny">지역 코드 {area.code} · 기준일 {area.reference_date || '지표별 확인'}</p>
-      <div className="indicator-list">
-        {area.indicators.map(item => <IndicatorDetails key={item.name} indicator={item} />)}
-        {!area.indicators.length && <p>해당 범위의 공개 통계가 없습니다.</p>}
-      </div>
-      {features.weather && <WeatherPanel regionId={area.code} revision={revision} />}
-    </div>
-  );
-}
-
-function AreaAssignment({ area }: { area: Area }) {
-  if (!area.assignment) return null;
-  const { assigned_count, high_count, worker_count, queried_at } = area.assignment;
-  const perWorker = worker_count ? (assigned_count / worker_count).toFixed(1) + '명' : '산출 불가';
-
-  return (
-    <section className="panel region-assignment">
-      <div className="panel-head"><h2>{area.name} 배정 현황 · 가상 사례</h2></div>
-      <div className="panel-body">
-        <div className="assignment-figures">
-          <div><span>배정</span><strong>{assigned_count}명</strong></div>
-          <div><span>위험등급 높음</span><strong>{high_count}명</strong></div>
-          <div><span>담당자 1인당</span><strong>{perWorker}</strong></div>
-        </div>
-        <p className="tiny">배정 통계 조회 {stamp(queried_at)}</p>
-      </div>
-    </section>
-  );
-}
-
-export function ServerRegions({ revision = 0, compact = false }: { revision?: number; compact?: boolean }) {
-  const [districtCode, setDistrictCode] = useState('');
-  const [dongCode, setDongCode] = useState('');
-  const [retries, setRetries] = useState(0);
-  const { value, error } = useData<Overview>(routes.regions, retries + revision);
-  if (!value) return <Feedback error={error} retry={() => setRetries(n => n + 1)} />;
-  const district = value.districts.find(item => item.code === districtCode) ?? value.districts[0];
-  if (!district) return <p className="empty">제공된 공개 지역 자료가 없습니다.</p>;
-  const area = district.dongs.find(item => item.code === dongCode) ?? district;
-
-  function selectDistrict(code: string) {
-    setDistrictCode(code);
-    setDongCode('');
-  }
-
-  return (
-    <>
-      <div className="region-summary">
-        <section className="panel public-indicators">
-          <div className="panel-head">
-            <h2>{compact ? '공개 시설 경로' : '구·동 공개 통계'}</h2>
-            <div className="population-filters">
-              <select aria-label="구 선택" value={district.code} onChange={event => selectDistrict(event.target.value)}>
-                {value.districts.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
-              </select>
-              <select aria-label="동 선택" value={dongCode} onChange={event => setDongCode(event.target.value)}>
-                <option value="">구 전체</option>
-                {district.dongs.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
-              </select>
-            </div>
-          </div>
-          {!compact && <AreaIndicators area={area} revision={revision} />}
-        </section>
-        {!compact && <AreaAssignment area={area} />}
-      </div>
-      {!compact && <AreaComparison dongs={district.dongs} select={setDongCode} />}
-      <FacilityDirectory key={area.code} title={area.name + ' 공개 시설'} rows={area.facilities} />
-    </>
   );
 }

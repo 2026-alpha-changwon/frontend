@@ -24,14 +24,14 @@ const contact = (id, at, result, extra = {}) => event(id, at, 'CONTACT', {
   ...extra
 });
 
-test('server lists preserve filters, follow every page and send no browser credentials', async t => {
+test('서버 목록은 검색 조건과 세션 쿠키를 유지하며 모든 페이지를 조회한다', async t => {
   const urls = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const u = new URL(url);
     urls.push(u);
     assert.equal(u.origin, API_ORIGIN);
     assert.equal(u.pathname, '/clients');
-    assert.equal(init.credentials, 'omit');
+    assert.equal(init.credentials, 'include');
     assert.equal(init.method, 'GET');
 
     return success(list([Number(u.searchParams.get('page'))], 2, Number(u.searchParams.get('page'))));

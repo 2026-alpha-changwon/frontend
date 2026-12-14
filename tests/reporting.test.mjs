@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handoffStats, benefitTotals, snapshotRate, reviewRate, verifyReport } from '../src/reporting.ts';
+import { handoffStats, benefitTotals, snapshotRate, reviewRate } from '../src/reporting.ts';
 import { request, readBenefitMonth, readCollection, summarizeWeek } from '../src/workspace.ts';
-import { ApiError, features, routes, reviewFields, benefitLink, transport } from '../src/integration.ts';
+import { ApiError, routes, reviewFields, benefitLink, transport } from '../src/integration.ts';
 
 const week = '2026-12-07';
 const start = '2026-12-07T00:00:00+09:00';
@@ -64,23 +64,6 @@ test('기준 명단과 검토 기록의 누락을 0% 처리하지 않는다', ()
   assert.equal(reviewRate({ confirmed: 5, reviewed: 3, unmeasured: 0 }), '3 / 5 · 60%');
   assert.equal(reviewRate({ confirmed: 5, reviewed: 3, unmeasured: 1 }), '미측정');
   assert.equal(reviewRate({ confirmed: 0, reviewed: 0, unmeasured: 0 }), '산출 불가');
-});
-
-test('통합 보고는 주간, 집계 월, 요청 범위 및 가상 사례가 일치해야 한다', () => {
-  const report = {
-    data_mode: 'DEMO',
-    week_start: week,
-    scope_id: 'a',
-    scope_label: '지역',
-    as_of_at: cutoff,
-    totals: { reasons: [] },
-    monthly: { month: '2026-12' },
-    crisis_referrals: [referral('a', iso(72))]
-  };
-  assert.equal(verifyReport(report, week, 'a', '2026-12').handoff.within, 1);
-  for (const patch of [{ data_mode: 'LIVE' }, { week_start: '2026-12-14' }, { scope_id: 'b' }, { monthly: { month: '2026-11' } }]) {
-    assert.throws(() => verifyReport({ ...report, ...patch }, week, 'a', '2026-12'));
-  }
 });
 
 const event = (type, id, detail, clientId = 'test', occurred_at = iso(12)) => ({
@@ -151,27 +134,20 @@ test('명단의 첫 조회 시각과 가상 표시를 보존한다', async t => 
   assert.deepEqual(await readCollection('/clients'), { items: [1, 2], queried_at: iso(1), data_mode: 'DEMO' });
 });
 
-test('기존 API 요청에서는 미래 필드와 인증 쿠키를 제외한다', () => {
-  const f = new FormData();
-  f.set('contact_id', 'stored');
-  f.set('basis_reviewed', 'on');
-  assert.deepEqual(benefitLink(f), {});
-  assert.deepEqual(reviewFields(f, 'CONFIRM', 'v1'), {});
-  assert.equal(transport('/clients', 'GET').credentials, 'omit');
-  assert.equal(routes.weather('a&b'), '/weather/alerts?region_id=a%26b');
-  const original = { ...features };
-
-  try {
-    Object.assign(features, { benefitContact: true, basisReview: true, auth: true });
-    assert.deepEqual(benefitLink(f), { contact_id: 'stored' });
-    assert.deepEqual(benefitLink(new FormData()), { contact_id: null });
-    assert.deepEqual(reviewFields(f, 'DEFER', 'v1'), {});
-    assert.deepEqual(reviewFields(f, 'CONFIRM', 'v1'), { basis_reviewed: true, recommendation_version: 'v1' });
-    assert.deepEqual(reviewFields(new FormData(), 'RESCHEDULE'), { basis_reviewed: false });
-    assert.equal(transport('/clients', 'GET').credentials, 'include');
-  } finally {
-    Object.assign(features, original);
-  }
+test('저장 유형에 맞는 연락 연결과 검토 필드만 전송한다', () => {
+  const form = new FormData();
+  form.set('contact_id', 'stored');
+  form.set('evidence_reviewed', 'on');
+  assert.deepEqual(benefitLink(form), { contact_id: 'stored' });
+  form.set('contact_id', '');
+  assert.deepEqual(benefitLink(form), {});
+  assert.deepEqual(benefitLink(new FormData()), {});
+  assert.deepEqual(reviewFields(form, 'CONFIRM'), { evidence_reviewed: true });
+  assert.deepEqual(reviewFields(new FormData(), 'CONFIRM'), { evidence_reviewed: false });
+  assert.deepEqual(reviewFields(form, 'RESCHEDULE'), {});
+  assert.deepEqual(reviewFields(form, 'DEFER'), {});
+  assert.equal(transport('/clients', 'GET').credentials, 'include');
+  assert.equal(routes.weather('4812351000'), '/regions/4812351000/weather');
 });
 
 test('동시 수정과 권한 오류를 구분하며 서버 오류의 민감한 내용을 노출하지 않는다', async t => {
@@ -188,16 +164,10 @@ test('세션 모드의 빈 로그아웃 응답은 처리하고 형식이 잘못�
     assert.equal(init.credentials, 'include');
     return new Response(null, { status: 204 });
   });
-  const previous = features.auth;
-
-  try {
-    features.auth = true;
-    assert.deepEqual(await request(routes.logout, undefined, undefined, 'POST'), {});
-    f.mock.mockImplementation(async () => Response.json({ data: { collection_status: 'OK' } }));
-    await assert.rejects(request(routes.weather('east')), /응답 형식/);
-    f.mock.mockImplementation(async () => Response.json({ data: { collection_status: 'FAILED', alerts: [] } }));
-    assert.equal((await request(routes.weather('east'))).collection_status, 'FAILED');
-  } finally {
-    features.auth = previous;
-  }
+  assert.deepEqual(await request(routes.logout, undefined, undefined, 'POST'), {});
+  const url = routes.weather('4812351000');
+  f.mock.mockImplementation(async () => Response.json({ data: { fetch_status: 'SUCCESS' } }));
+  await assert.rejects(request(url), /응답 형식/);
+  f.mock.mockImplementation(async () => Response.json({ data: { fetch_status: 'FAILED', alert_status: 'UNKNOWN', active_alerts: null } }));
+  assert.equal((await request(url)).fetch_status, 'FAILED');
 });

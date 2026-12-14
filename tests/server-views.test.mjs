@@ -204,13 +204,9 @@ test('추천 당시 0점과 정상 사유는 보존하고 유효한 기준시각
   }
 });
 
-test('citywide statistics and the assigned case count remain independent', () => {
+test('지역 목록을 기다릴 때는 이전 인구 수나 임의의 배정 현황을 표시하지 않는다', () => {
   const result = html(RegionView, { clients: base.clients, retry() { } });
   assert.match(result, /시설 지도 보기/);
-  assert.match(result, /창원시 전체 주민등록 인구/);
-  assert.match(result, /986,273명/);
-  assert.match(result, /48,964가구/);
-  assert.match(result, /마산회원구 합성동/);
-  assert.match(result, /배정 대상자<\/span><strong>1명/);
-  assert.match(result, /창원시 공개 시설과 정류장/);
+  assert.match(result, /자료를 불러오는 중/);
+  assert.doesNotMatch(result, /986,273명|배정 대상자/);
 });

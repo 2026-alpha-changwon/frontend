@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Printer } from 'lucide-react';
-import { addDays, assignmentDistrict, channelLabels, monday, stamp, type Client, type Worker } from './model';
-import { canLeave, Feedback, request, useResource, type Remote } from './serverShared';
-import { readBenefitMonth, readWeek } from './workspace';
-import { label, linkLabel } from './CaseEvidence';
-import { features, routes } from './integration';
-import { verifyReport, type Evidence, type Report } from './reporting';
-import { ReportDetails } from './ReportDetails';
+import { addDays, monday, stamp, type Client } from './model';
+import { canLeave, Feedback, useResource, type Remote } from './serverShared';
+import { readMonthlyReport, readWeeklyReport } from './reportApi';
+import type { ActivitySummary, Report } from './reporting';
+import { MonthlyDetails, ReportDetails } from './ReportDetails';
 
 export { ReportDetails };
 
@@ -17,90 +15,21 @@ interface Props {
   retry: () => void;
   onWeek: (week: string) => void;
   district?: string;
-  scopes?: Worker[];
-}
-
-interface Scope {
-  id: string;
-  name: string;
-}
-
-function assignedRegions(clients: Client[]): Scope[] {
-  const regions = new Map<string, Scope>();
-  for (const { region } of clients) {
-    regions.set(region.id, { id: region.id, name: region.district_name + ' ' + region.name });
-  }
-  return [...regions.values()];
-}
-
-type WeeklyActivity = Awaited<ReturnType<typeof readWeek>>;
-
-function activityEvidence({ contacts, benefits, referralRows }: WeeklyActivity): Evidence[] {
-  return [
-    ...contacts.map(({ event_id, clientName, occurred_at, detail }) => {
-      const outcome = detail.result === 'SUCCESS' ? '확인 완료' : detail.result === 'REFUSED' ? '거부' : '연락 실패';
-
-      return {
-        id: event_id,
-        client: clientName,
-        at: occurred_at,
-        kind: channelLabels[detail.channel],
-        result: outcome + (detail.crisis_detected ? ' · 위기 발견' : ''),
-        reason: detail.no_action_reason
-      };
-    }),
-    ...benefits.map(({ event_id, clientName, occurred_at, detail }) => ({
-      id: event_id,
-      client: clientName,
-      at: occurred_at,
-      kind: '혜택',
-      result: (detail.benefit_name ?? detail.benefit_id) + ' · ' + label(detail.action),
-      reason: [detail.reason, linkLabel(detail.contact_id, detail.contact_link_status)].filter(Boolean).join(' · ')
-    })),
-    ...referralRows.map(referral => ({
-      id: referral.referral_id,
-      client: referral.client_name,
-      at: referral.requested_at,
-      kind: '연계',
-      result: referral.target_organization.name + ' · ' + label(referral.status),
-      reason: [referral.reason, referral.requested_action, referral.result].filter(Boolean).join(' · '),
-      contact_id: referral.contact_id
-    }))
-  ];
-}
-
-async function readActivityReport(clients: Client[], week: string, scope: string, signal: AbortSignal): Promise<Report> {
-  const totals = await readWeek(clients, week, signal);
-
-  return {
-    data_mode: 'DEMO',
-    week_start: week,
-    scope_label: scope,
-    source: '서버 연락·혜택 이력과 연계 목록',
-    as_of_at: '',
-    totals,
-    evidence: activityEvidence(totals)
-  };
-}
-
-async function readIntegratedReport(week: string, month: string, scopeId: string, signal: AbortSignal): Promise<Report> {
-  const report = await request<Report>(routes.weekly(week, month, scopeId), undefined, signal);
-  return verifyReport(report, week, scopeId, month);
 }
 
 interface OverviewProps {
   report: Report;
   period: string;
-  completed: string;
+  district?: string;
 }
 
-function Overview({ report, period, completed }: OverviewProps) {
+function Overview({ report, period, district }: OverviewProps) {
   const { totals } = report;
   const metrics = [
     ['방문 확인', totals.visits, '성공 확인 기록'],
     ['전화 확인', totals.calls, '성공 확인 기록'],
     ['위기 발견', totals.crises, '위기 표시 기록'],
-    ['혜택 발굴', totals.discoveries, '고유 대상자·혜택 조합'],
+    ['혜택 발굴', totals.discoveries, '대상자·혜택별 첫 발굴'],
     ['신청지원', totals.assists, '고유 대상자·혜택 조합'],
     ['연계 요청', totals.requested, '주간 생성 요청']
   ] as const;
@@ -110,13 +39,12 @@ function Overview({ report, period, completed }: OverviewProps) {
       <header className="report-source">
         <div className="report-scope">
           <strong>{period}</strong>
-          <strong>{report.scope_label}</strong>
+          <strong>{district || '담당자 배정 범위'}</strong>
           <span className="badge outline">가상 사례 (DEMO)</span>
         </div>
         <p>
-          <span>{report.source} (한국 시간)</span>
-          <span>서버 통합 기준 <span className="report-stamp">{stamp(report.as_of_at)}</span></span>
-          <span>브라우저 {features.weekly ? '조회' : '집계'} 완료 <span className="report-stamp">{stamp(completed)}</span></span>
+          <span>담당자 업무 집계 (한국 시간)</span>
+          <span>서버 조회 기준 <span className="report-stamp">{stamp(report.as_of_at)}</span></span>
         </p>
       </header>
       <dl className="report-metrics">
@@ -135,64 +63,44 @@ function Overview({ report, period, completed }: OverviewProps) {
 }
 
 interface MonthlySummaryProps {
-  totals: Report['monthly'];
-  requested: boolean;
-  error?: string;
-  retry: () => void;
+  month: string;
+  data: ActivitySummary;
+  clients?: Client[];
 }
 
-function MonthlySummary({ totals, requested, error, retry }: MonthlySummaryProps) {
-  if (totals) {
-    return (
+function MonthlySummary({ month, data, clients }: MonthlySummaryProps) {
+  const { totals } = data;
+  return (
+    <>
       <div className="report-month">
-        <strong>{totals.month}</strong>
+        <strong>{month}</strong>
         <span>발굴 {totals.discoveries}건</span>
+        <span>방문 중 발굴 {totals.visitDiscoveries}건</span>
         <span>신청지원 {totals.assists}건</span>
-        <small>대상자와 혜택 조합별 월 1회</small>
+        <small>첫 발굴은 한 번, 신청지원은 대상자와 혜택 조합별로 한 달에 한 번 집계합니다.</small>
       </div>
-    );
-  }
-  if (features.weekly) return <p>월간 자료 미제공</p>;
-  if (requested) return <Feedback error={error} retry={retry} />;
-  return <p className="tiny">월 전체에 걸쳐 같은 대상자의 같은 혜택은 한 번만 집계합니다.</p>;
+      <MonthlyDetails data={data} clients={clients} />
+    </>
+  );
 }
 
-export function WeeklyReport({ clients, week, revision, retry, onWeek, district, scopes }: Props) {
-  const [scopeId, setScopeId] = useState('');
+export function WeeklyReport({ clients, week, revision, retry, onWeek, district }: Props) {
   const [selectedMonth, setSelectedMonth] = useState('');
-  const [monthRequested, setMonthRequested] = useState(false);
   const [monthRevision, setMonthRevision] = useState(0);
-  const integrated = features.weekly;
   const month = selectedMonth || week.slice(0, 7);
   const period = week + ' ~ ' + addDays(week, 6);
-  const options = integrated ? scopes ?? [] : assignedRegions(clients.value ?? []);
-  const area = options.find(option => option.id === scopeId);
-  const roster = clients.value?.filter(client => !area || client.region.id === area.id);
-  const range = area?.name || district || assignmentDistrict(clients.value);
 
-  // 통합 보고는 월 자료도 한 요청에 포함하므로 월 변경 시 초안까지 다시 불러온다.
-  const reportKey = JSON.stringify(['report', revision, week, area?.id, integrated ? month : null]);
-  const weekly = useResource(integrated || roster ? reportKey : null, async signal => {
-    const data = integrated
-      ? await readIntegratedReport(week, month, area?.id ?? '', signal)
-      : await readActivityReport(roster ?? [], week, range, signal);
-    return { data, completed: new Date().toISOString() };
-  });
-  const monthKey = !integrated && roster && monthRequested ? JSON.stringify([reportKey, month, monthRevision]) : null;
-  const monthly = useResource(monthKey, signal => readBenefitMonth(roster ?? [], month, signal));
-  const report = weekly.value?.data;
-  const error = weekly.error || (!integrated ? clients.error : undefined);
+  // 월을 바꿔도 주간 자료와 편집 중인 보고 초안은 유지한다.
+  const reportKey = JSON.stringify([week, revision]);
+  const monthKey = JSON.stringify([month, revision, monthRevision]);
+  const weekly = useResource(reportKey, signal => readWeeklyReport(week, signal));
+  const monthly = useResource(monthKey, signal => readMonthlyReport(month, signal));
+  const report = weekly.value;
 
   function changeWeek(date: string) {
     if (!date || !canLeave()) return;
     onWeek(monday(date));
     setSelectedMonth('');
-  }
-
-  function changeMonth(value: string) {
-    if (!value || integrated && !canLeave()) return;
-    setSelectedMonth(value);
-    setMonthRequested(true);
   }
 
   return (
@@ -215,51 +123,31 @@ export function WeeklyReport({ clients, week, revision, retry, onWeek, district,
               보고 주간
               <input type="date" value={week} onChange={event => changeWeek(event.target.value)} />
             </label>
+          </div>
+        </div>
+        <div className="panel-body">
+          {report
+            ? <Overview report={report} period={period} district={district} />
+            : <Feedback error={weekly.error} retry={() => canLeave() && retry()} />}
+        </div>
+      </section>
+      <section className="panel report-period">
+        <div className="panel-head">
+          <h2>월간 혜택 지원</h2>
+          <div className="actions no-print">
             <label className="field">
-              보고 범위
-              <select
-                value={area?.id || ''}
-                onChange={event => {
-                  if (canLeave()) setScopeId(event.target.value);
-                }}
-              >
-                <option value="">전체 배정 범위</option>
-                {options.map(option => <option value={option.id} key={option.id}>{option.name}</option>)}
-              </select>
+              집계 월
+              <input type="month" value={month} onChange={event => setSelectedMonth(event.target.value)} />
             </label>
           </div>
         </div>
         <div className="panel-body">
-          {weekly.value && report?.totals
-            ? <Overview report={report} period={period} completed={weekly.value.completed} />
-            : <Feedback error={error} retry={() => canLeave() && retry()} />}
+          {monthly.value
+            ? <MonthlySummary month={month} data={monthly.value} clients={clients.value} />
+            : <Feedback error={monthly.error} retry={() => setMonthRevision(value => value + 1)} />}
         </div>
       </section>
-      {report && (
-        <>
-          <section className="panel report-period">
-            <div className="panel-head">
-              <h2>월간 혜택 지원</h2>
-              <div className="actions no-print">
-                <label className="field">
-                  집계 월
-                  <input type="month" value={month} onChange={event => changeMonth(event.target.value)} />
-                </label>
-                {!integrated && !monthRequested && <button className="btn" type="button" onClick={() => setMonthRequested(true)}>월 전체 집계</button>}
-              </div>
-            </div>
-            <div className="panel-body">
-              <MonthlySummary
-                totals={integrated ? report.monthly : monthly.value}
-                requested={monthRequested}
-                error={monthly.error}
-                retry={() => setMonthRevision(value => value + 1)}
-              />
-            </div>
-          </section>
-          <ReportDetails key={reportKey} report={report} period={period} />
-        </>
-      )}
+      {report && <ReportDetails key={reportKey} report={report} period={period} clients={clients.value} />}
     </>
   );
 }

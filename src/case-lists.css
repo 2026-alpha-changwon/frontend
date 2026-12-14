@@ -71,7 +71,6 @@
   border-radius: var(--control-radius);
   padding: var(--space-2xs) var(--space-sm);
 }
-.visit-order summary { padding-block: var(--space-xs); min-height: var(--hit) }
 
 .case-list table { table-layout: fixed; white-space: normal; min-width: 0 }
 .case-list th, .case-list td { padding-inline: var(--space-xs); overflow-wrap: anywhere; vertical-align: middle }

@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import {
   channelLabels, householdLabel, stamp, type BenefitState, type ClientDetail,
   type HistoryEvent
@@ -129,7 +130,8 @@ export function CaseFacts({ d: client }: { d: ClientDetail }) {
         {fact('risk.grade', '등급 자료', client.risk.grade && riskLabels[client.risk.grade])}
         {fact('benefits', '혜택 현황', client.benefits?.map(b => [
           b.benefit_name,
-          label(b.receipt_status),
+          b.support_status && '지원 ' + label(b.support_status),
+          '수급 ' + label(b.receipt_status),
           b.receipt_evidence,
           b.receipt_verified_at && stamp(b.receipt_verified_at),
           b.receipt_verified_by?.name
@@ -151,10 +153,20 @@ function benefitStateLabel(state?: BenefitState | null) {
 }
 
 export function linkLabel(id?: string | null, status?: string) {
-  return id ? '현장 기록 ' + id : status === 'SEPARATE' ? '별도 상담' : '연결 미확인';
+  if (status === 'STANDALONE') return '별도 상담';
+  if (status === 'UNKNOWN') return '연결 미확인';
+  return status === 'LINKED' || id ? '현장 기록 연결' : '연결 미확인';
 }
 
-export function EventDetail({ event, open }: { event: HistoryEvent; open: (tab: 'benefits' | 'referral', id: string) => void }) {
+interface EventDetailProps {
+  event: HistoryEvent;
+  open: (tab: 'benefits' | 'referral', id: string) => void;
+  children?: ReactNode;
+}
+
+export function EventDetail({ event, open, children }: EventDetailProps) {
+  const [expanded, setExpanded] = useState(false);
+
   function detail() {
     if (event.event_type === 'CONTACT') {
       const record = event.detail;
@@ -164,14 +176,17 @@ export function EventDetail({ event, open }: { event: HistoryEvent; open: (tab: 
           <p>
             {channelLabels[record.channel]} · {record.result === 'SUCCESS' ? '확인 완료' : record.result === 'REFUSED' ? '거부' : '연락 실패'} {record.crisis_detected && '· 위기 발견'}
           </p>
+          {record.version_code && <p className="tiny">확인 양식 · {record.version_code}</p>}
+          {record.answers?.length === 0 && <p>입력한 답변이 없습니다.</p>}
           {record.answers?.map(answer => (
             <p key={answer.question_id}>
-              {answer.question_text || answer.question_code} · <b>{answers[answer.answer_code] ?? answer.answer_code ?? '응답 없음'}</b> {answer.note}
+              {answer.question_code && <small>{answer.question_code} </small>}{answer.question_text} · <b>{answers[answer.answer_code] ?? answer.answer_code ?? '응답 없음'}</b> {answer.note}
             </p>
           ))}
           {record.memo && <p>메모 · {record.memo}</p>}
           <p>다음 확인 {record.next_check_date || '미정'}</p>
           {record.no_action_reason && <p>미조치 사유 · {record.no_action_reason}</p>}
+          {expanded && children}
         </>
       );
     }
@@ -207,11 +222,10 @@ export function EventDetail({ event, open }: { event: HistoryEvent; open: (tab: 
   }
 
   return (
-    <details className="timeline-item">
+    <details className="timeline-item" onToggle={e => setExpanded(e.currentTarget.open)}>
       <summary>
         <small>{stamp(event.occurred_at)} · {event.worker?.name || '담당자 미확인'}</small> {event.summary}
       </summary>
-      <p className="tiny">기록 번호 {event.event_id}</p>
       {detail()}
     </details>
   );

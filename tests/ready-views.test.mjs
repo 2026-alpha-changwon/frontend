@@ -15,7 +15,6 @@ after(() => vite.close());
 
 const load = name => vite.ssrLoadModule('/src/' + name);
 const html = (component, props) => renderToStaticMarkup(createElement(component, props));
-const { features } = await load('integration.ts');
 const { factorWidth, Review } = await load('ServerWorkspace.tsx');
 const { ContactForm, ContactReceipt, retainAnswers } = await load('ContactForm.tsx');
 const { CaseFacts, EventDetail } = await load('CaseEvidence.tsx');
@@ -25,7 +24,7 @@ const { AreaComparison, WeatherCard, WeatherPreview, FacilityDirectory } = await
 
 const { pagesFor } = await load('Session.tsx');
 const { attemptFor } = await load('serverShared.tsx');
-const { ClientList, PlansPage, VisitAccess } = await load('CaseLists.tsx');
+const { ClientList, PlansPage, VisitSummary } = await load('CaseLists.tsx');
 const { ReportDetails } = await load('WeeklyReport.tsx');
 const { contactBody } = await load('workspace.ts');
 const at = '2026-12-07T08:44:00+09:00';
@@ -63,17 +62,6 @@ const plan = {
 };
 
 const noop = () => { };
-
-const enable = (options, fn) => {
-  const before = { ...features };
-
-  try {
-    Object.assign(features, options);
-    fn();
-  } finally {
-    Object.assign(features, before);
-  }
-};
 
 test('정규화 수치와 미산정의 표시 폭', () => {
   assert.deepEqual([-5, 0, 40, 80, 100, 102, null, NaN].map(factorWidth), ['0%', '0%', '40%', '80%', '100%', '100%', null, null]);
@@ -136,12 +124,11 @@ test('제공된 문항 수와 선택지를 사용하며 실패·거부에는 성
   const props = { client, sheet, week, done: noop };
   const result = html(ContactForm, props);
   assert.equal(result.match(/확인 결과 선택/g).length, 7);
-  assert.doesNotMatch(result, /success_reason/);
+  assert.match(result, /success_reason/);
   assert.equal(html(ContactForm, {
     ...props,
     sheet: { ...sheet, questions: questions.slice(0, 1) }
   }).match(/확인 결과 선택/g).length, 1);
-  enable({ successReason: true }, () => assert.match(html(ContactForm, props), /success_reason/));
   const f = new FormData();
   f.set('success_reason', '별도 조치 없음');
   f.set('reason', '부재');
@@ -188,7 +175,7 @@ test('연락 저장과 혜택은 독립된 요청 키를 쓰며 재시도는 같
     clientId: 'id',
     open: noop
   });
-  assert.match(receipt, /contact-42/);
+  assert.doesNotMatch(receipt, /contact-42/);
   assert.match(receipt, /계산 대기/);
   assert.doesNotMatch(receipt, /계산 완료/);
 });
@@ -234,27 +221,23 @@ test('수급 확정은 변경을 차단하고 검토일, 자료 기준일과 검
   const result = html(BenefitCard, { entry, path: '/benefits', done: noop });
   for (const text of ['수급 중', '기관 회신', 'rule-9', '검증 전', '2026-11-30', '2026-12-07 08:44']) assert.ok(result.includes(text), text);
   assert.doesNotMatch(result, /지원 행동 저장|javascript:/);
-  enable({ benefitContact: true }, () => {
-    const linked = html(BenefitCard, {
-      entry: { ...entry, receipt_status: 'UNKNOWN' },
-      contacts: [{ id: 'phone-3', channel: 'PHONE', at }],
-      initial: 'phone-3',
-      path: '/benefits',
-      done: noop
-    });
-    assert.match(linked, /phone-3/);
-    assert.match(linked, /별도 상담/);
+  const linked = html(BenefitCard, {
+    entry: { ...entry, receipt_status: 'UNKNOWN' },
+    contacts: [{ id: 'phone-3', channel: 'PHONE', at }],
+    initial: 'phone-3',
+    path: '/benefits',
+    done: noop
   });
+  assert.match(linked, /phone-3/);
+  assert.match(linked, /별도 상담/);
 });
 
-test('검토 기록 기능은 기본 해제 상태이고 기존 서버에는 노출되지 않는다', () => {
+test('추천 근거 검토는 확정 시에만 표시하고 처음에는 선택하지 않는다', () => {
   const props = { p: plan, done: noop };
-  assert.doesNotMatch(html(Review, props), /name="basis_reviewed"/);
-  enable({ basisReview: true }, () => {
-    const result = html(Review, props);
-    assert.match(result, /name="basis_reviewed"/);
-    assert.doesNotMatch(result, /checked=""/);
-  });
+  const result = html(Review, props);
+  assert.match(result, /name="evidence_reviewed"/);
+  assert.doesNotMatch(result, /checked=""/);
+  assert.doesNotMatch(html(Review, { ...props, p: { ...plan, review_status: 'CONFIRMED' } }), /name="evidence_reviewed"/);
 });
 
 test('성공 연락의 위험 발견 항목에 대응하는 관내 기관만 중복을 제거해 추천한다', () => {
@@ -287,16 +270,29 @@ test('성공 연락의 위험 발견 항목에 대응하는 관내 기관만 중
 });
 
 test('기상 특보 미발효, 발효, 수집 지연과 실패를 구분한다', () => {
-  const view = (collection_status, alerts = []) => html(WeatherCard, {
-    data: { collection_status, alerts, last_success_at: at, source_label: '기상 자료' }
+  const view = (fetch_status, active_alerts = []) => html(WeatherCard, {
+    data: {
+      fetch_status, active_alerts, alert_status: active_alerts.length ? 'ACTIVE' : 'NONE',
+      supported_types: ['COLD', 'HEAT'], last_success_at: at, area_name: '창원'
+    }
   });
-  assert.match(view('OK'), /특보 없음/);
-  assert.match(view('OK', [{ status: 'ACTIVE', title: '한파', area: '구역', level: '주의보' }]), /한파/);
-  for (const status of ['DELAYED', 'FAILED']) {
+  assert.match(view('SUCCESS'), /특보 없음/);
+  assert.match(view('SUCCESS', [{ alert_id: 'a', kind: 'COLD', severity: 'ADVISORY' }]), /한파 주의보 \(발효\)/);
+  for (const status of ['DELAYED', 'FAILED', 'UNAVAILABLE']) {
     const result = view(status);
     assert.match(result, /확인 불가/);
     assert.doesNotMatch(result, /특보 없음/);
   }
+});
+
+test('오늘 방문 목록은 처리 상태를 표시하고 대상자 좌표를 노출하지 않는다', () => {
+  const visit = { region_name: '석전동', execution_status: 'CONFIRMED', location: null };
+  assert.match(html(VisitSummary, { visit }), /석전동 · 확인 완료 · 위치 정보 없음/);
+  const result = html(VisitSummary, { visit: {
+    ...visit, execution_status: 'CONTACT_FAILED', location: { latitude: 35.217, longitude: 128.675 }
+  } });
+  assert.match(result, /연락 실패.*주변 시설과 정류장/);
+  assert.doesNotMatch(result, /35\.217|128\.675|href=/);
 });
 
 test('검증된 공개 좌표와 경로만 연결하고 누락된 지표에는 순위를 붙이지 않는다', () => {
@@ -315,7 +311,6 @@ test('검증된 공개 좌표와 경로만 연결하고 누락된 지표에는 �
   };
   assert.doesNotMatch(html(FacilityDirectory, { rows: [facility] }), /href=/);
   assert.match(html(FacilityDirectory, { rows: [{ ...facility, verified: true }] }), /https:\/\/map\.naver\.com\/p\/search\//);
-  assert.doesNotMatch(html(VisitAccess, { access: { stop_name: '노출 금지', verified: false } }), /노출 금지/);
   const compare = html(AreaComparison, {
     dongs: [{
       code: '1',
@@ -328,10 +323,10 @@ test('검증된 공개 좌표와 경로만 연결하고 누락된 지표에는 �
   assert.doesNotMatch(compare, /0%/);
 });
 
-test('관리자에게 개인 사례 메뉴를 부여하지 않고 연계 담당자는 수신함만 연다', () => {
-  assert.deepEqual(pagesFor('RECEIVER'), ['referrals']);
-  assert.deepEqual(pagesFor('ADMIN', true), ['assignments', 'regions', 'reports']);
-  assert.ok(!pagesFor('ADMIN', false).includes('reports'));
+test('관리자는 담당자 배정과 처리 권한을 받은 수신함만 연다', () => {
+  assert.deepEqual(pagesFor('RECEIVER'), []);
+  assert.deepEqual(pagesFor('ADMIN', true), ['assignments', 'referrals']);
+  assert.deepEqual(pagesFor('ADMIN', false), ['assignments']);
   assert.ok(pagesFor('WORKER').includes('clients'));
   assert.deepEqual(pagesFor('UNSUPPORTED'), []);
 });
@@ -427,10 +422,10 @@ test('미확인 선택지가 없는 실패 기록은 정상 답변을 임의로 
 test('홈의 특보 시연 선택은 실제 응답 영역과 독립적이다', () => {
   const preview = html(WeatherPreview, {});
   const live = html(WeatherCard, {
-    data: { collection_status: 'OK', alerts: [], source_label: '제공 기관', reference_at: at }
+    data: { fetch_status: 'SUCCESS', active_alerts: [], alert_status: 'NONE', area_name: '창원', as_of_at: at, supported_types: ['COLD', 'HEAT'] }
   });
   assert.match(preview, /시연 시나리오 변경/);
-  assert.doesNotMatch(preview, /제공 기관|마지막 수집 성공/);
-  assert.match(live, /제공 기관/);
+  assert.doesNotMatch(preview, /기상청 창원|마지막 수집 성공/);
+  assert.match(live, /기상청 창원/);
   assert.doesNotMatch(live, /시연 시나리오|<select/);
 });

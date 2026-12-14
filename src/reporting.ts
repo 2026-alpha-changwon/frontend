@@ -14,6 +14,7 @@ export interface Timing {
 export interface Times {
   measured: number;
   within: number;
+  percent?: number | null;
   average: number | null;
   pending: number;
   overdue: number;
@@ -26,12 +27,11 @@ export interface Times {
 
 export interface Evidence {
   id: string;
-  client?: string;
+  clientId: string;
   kind: string;
   at: string;
   result: string;
   reason?: string | null;
-  contact_id?: string | null;
 }
 
 export interface Totals {
@@ -45,14 +45,11 @@ export interface Totals {
   requested: number;
   completed: number;
   completedThisWeek: number;
+  completionPercent: number | null;
   unaccepted: number;
+  noAction: number;
   reasons: [string, number][];
   visitDiscoveries: number | null;
-}
-
-interface ActivityTotals extends Totals {
-  handoffs: number[];
-  requestHours: number[];
 }
 
 interface PrioritySnapshot {
@@ -61,35 +58,36 @@ interface PrioritySnapshot {
   selected: number;
   confirmed: number;
   excluded: number;
+  percent?: number | null;
 }
 
 interface ReviewSummary {
   confirmed: number;
   reviewed: number;
   unmeasured: number;
+  percent?: number | null;
 }
 
-export interface Report {
-  data_mode: 'DEMO';
-  week_start: string;
-  scope_id?: string;
-  scope_label: string;
+export interface ActivitySummary {
   as_of_at: string;
-  source: string;
-  totals: Totals | ActivityTotals;
-  evidence?: Evidence[];
-  top20?: PrioritySnapshot | null;
-  review?: ReviewSummary | null;
-  handoff?: Times;
-  crisis_referrals?: Timing[];
-  monthly?: { month: string; discoveries: number; assists: number };
+  totals: Totals;
+  evidence: Evidence[];
+  handoff: Times;
 }
 
-export function rate(count: number, total: number, empty = '산출 불가'): string {
-  if (!Number.isInteger(count) || !Number.isInteger(total) || total <= 0 || count < 0 || count > total) {
+export interface Report extends ActivitySummary {
+  week_start: string;
+  unavailableReason: 'NO_BASELINE' | 'NO_ELIGIBLE_MEMBERS' | null;
+  top20: PrioritySnapshot | null;
+  review: ReviewSummary;
+}
+
+export function rate(count: number, total: number, empty = '산출 불가', percent?: number | null): string {
+  if (!Number.isInteger(count) || !Number.isInteger(total) || total <= 0 || count < 0 || count > total || percent === null) {
     return empty;
   }
-  const percentage = Number((100 * count / total).toFixed(1));
+  const percentage = percent ?? Number((100 * count / total).toFixed(2));
+  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) return empty;
   return count + ' / ' + total + ' · ' + percentage + '%';
 }
 
@@ -100,12 +98,12 @@ export function snapshotRate(snapshot: Report['top20'], week: string): string {
   if (Date.parse(snapshot.snapshot_at) !== weekStart || snapshot.selected !== Math.ceil(snapshot.valid / 5)) {
     return '산출 불가';
   }
-  return rate(snapshot.confirmed, snapshot.selected);
+  return rate(snapshot.confirmed, snapshot.selected, '산출 불가', snapshot.percent);
 }
 
 export function reviewRate(review: Report['review']): string {
   if (!review || review.unmeasured !== 0) return '미측정';
-  return rate(review.reviewed, review.confirmed);
+  return rate(review.reviewed, review.confirmed, '산출 불가', review.percent);
 }
 
 export function inDates(at: string | undefined | null, start: string, end: string): boolean {
@@ -209,17 +207,4 @@ export function benefitTotals(events: ClientEvent[], from: string, to: string) {
     assists: assisted.size,
     visitDiscoveries: hasLinkInfo ? onsite.size : null
   };
-}
-
-export function verifyReport(report: Report, week: string, scope: string, month: string): Report {
-  const matchesSelection = report.week_start === week && (!scope || report.scope_id === scope) && (!report.monthly || report.monthly.month === month);
-  const validSummary = report.scope_label && Number.isFinite(Date.parse(report.as_of_at)) && Array.isArray(report.totals?.reasons);
-
-  if (report.data_mode !== 'DEMO' || !matchesSelection || !validSummary) {
-    throw new Error('선택한 기간과 배정 범위의 가상 보고서를 확인할 수 없습니다.');
-  }
-  const handoff = report.crisis_referrals
-    ? handoffStats(report.crisis_referrals, week, report.as_of_at)
-    : report.handoff;
-  return { ...report, handoff };
 }

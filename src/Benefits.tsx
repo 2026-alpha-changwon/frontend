@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { label, linkLabel } from './CaseEvidence';
 import type { SavedContact } from './ContactForm';
-import { benefitLink, features } from './integration';
+import { benefitLink } from './integration';
 import { channelLabels, localTime, stamp } from './model';
-import { Feedback, SaveForm, useData } from './serverShared';
+import { canLeave, Feedback, SaveForm, useData } from './serverShared';
 import { useContactHistory, type Contact } from './useContactHistory';
 
 interface Guidance {
@@ -43,7 +43,7 @@ interface Screening {
 
 interface Jurisdiction {
   status: 'RESOLVED' | 'AMBIGUOUS' | 'UNKNOWN';
-  administrative_dongs: { code: string; name: string }[];
+  administrative_dongs?: { code: string; name: string }[];
   source_url?: string;
   reference_date?: string;
 }
@@ -200,7 +200,7 @@ function receiptEvidence(form: FormData) {
   };
 }
 
-function actionBody(entry: BenefitEntry, action: string, form: FormData) {
+export function actionBody(entry: BenefitEntry, action: string, form: FormData) {
   const reason = form.get('reason');
 
   return {
@@ -209,7 +209,8 @@ function actionBody(entry: BenefitEntry, action: string, form: FormData) {
     expected_version: 'version' in entry ? entry.version : null,
     benefit_version_id: entry.guidance?.benefit_version_id ?? null,
     ...(reason && { reason }),
-    ...(action === 'RECEIPT_VERIFIED' && { receipt_status: form.get('receipt'), ...receiptEvidence(form) })
+    ...(action === 'RECEIPT_VERIFIED' && { receipt_status: form.get('receipt'), ...receiptEvidence(form) }),
+    ...(action === 'RECEIPT_CORRECTED' && { receipt_status: 'NOT_RECEIVING', ...receiptEvidence(form) })
   };
 }
 
@@ -219,11 +220,29 @@ interface BenefitCardProps {
   done: () => void;
   contacts?: LinkOption[];
   initial?: string;
+  reload?: () => void;
 }
 
-function ReceiptCorrection({ entry, path, done }: { entry: Benefit; path: string; done: () => void }) {
-  const permitted = entry.allowed_actions?.includes('RECEIPT_CORRECTED') ?? entry.precheck_status === 'RECEIVING';
-  if (!entry.is_active || !permitted) return null;
+function ContactSelect({ contacts, initial }: Pick<BenefitCardProps, 'contacts' | 'initial'>) {
+  return (
+    <label className="field">
+      관련 현장 기록
+      <select name="contact_id" defaultValue={initial || ''}>
+        <option value="">별도 상담 (연락 연결 안 함)</option>
+        {contacts?.map(c => (
+          <option value={c.id} key={c.id}>{stamp(c.at)} · {channelLabels[c.channel]} 확인 완료</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function reloadButton(reload?: () => void) {
+  return reload && <button type="button" className="btn" onClick={reload}>최신 혜택 정보 불러오기</button>;
+}
+
+function ReceiptCorrection({ entry, path, done, contacts, initial, reload }: BenefitCardProps & { entry: Benefit }) {
+  if (!entry.is_active || entry.allowed_actions && !entry.allowed_actions.includes('RECEIPT_CORRECTED')) return null;
 
   return (
     <details>
@@ -232,15 +251,10 @@ function ReceiptCorrection({ entry, path, done }: { entry: Benefit; path: string
         path={path}
         label="미수급으로 정정 기록"
         done={done}
-        build={form => ({
-          action: 'RECEIPT_CORRECTED',
-          expected_version: entry.version,
-          benefit_version_id: entry.guidance?.benefit_version_id ?? null,
-          receipt_status: 'NOT_RECEIVING',
-          reason: form.get('reason'),
-          ...receiptEvidence(form)
-        })}
+        build={form => actionBody(entry, 'RECEIPT_CORRECTED', form)}
+        conflict={() => reloadButton(reload)}
       >
+        <ContactSelect contacts={contacts} initial={initial} />
         <label className="field">정정 사유<input name="reason" required /></label>
         <label className="field">기관 재확인 근거<input name="evidence" required /></label>
         <label className="field">
@@ -262,7 +276,7 @@ function ReceiptCorrection({ entry, path, done }: { entry: Benefit; path: string
   );
 }
 
-export function BenefitCard({ entry, path, done, contacts, initial }: BenefitCardProps) {
+export function BenefitCard({ entry, path, done, contacts, initial, reload }: BenefitCardProps) {
   const [chosen, choose] = useState('');
   const linked = 'version' in entry;
   const locked = linked && entry.receipt_status === 'CONFIRMED';
@@ -275,17 +289,17 @@ export function BenefitCard({ entry, path, done, contacts, initial }: BenefitCar
     <article className="benefit-card">
       <div className="benefit-head">
         <h3>{entry.name}</h3>
-        <span className="badge blue">{locked ? '수급 중' : label(status)}</span>
+        <span className="badge blue">{label(status)}</span>
       </div>
       <BenefitInfo entry={entry} />
       {linked && (
         <>
-          <p>수급 상태 · {label(entry.receipt_status)}</p>
+          <p>수급 상태 · {locked ? '수급 중' : label(entry.receipt_status)}</p>
           {(entry.receipt_evidence || locked) && <p>확인 근거 · {entry.receipt_evidence || '미제공'} · {stamp(entry.receipt_verified_at)}</p>}
           {locked && (
             <>
               <p className="notice">기관에서 수급을 확인한 혜택입니다. 일반 지원 단계에서는 수급 상태를 변경할 수 없습니다.</p>
-              <ReceiptCorrection entry={entry} path={actionPath} done={done} />
+              <ReceiptCorrection entry={entry} path={actionPath} done={done} contacts={contacts} initial={initial} reload={reload} />
             </>
           )}
           {entry.action_history.map(event => (
@@ -301,18 +315,9 @@ export function BenefitCard({ entry, path, done, contacts, initial }: BenefitCar
           label="지원 행동 저장"
           done={done}
           build={form => actionBody(entry, action, form)}
+          conflict={() => reloadButton(reload)}
         >
-          {features.benefitContact && (
-            <label className="field">
-              관련 현장 기록
-              <select name="contact_id" defaultValue={initial || ''}>
-                <option value="">별도 상담 (연락 연결 안 함)</option>
-                {contacts?.map(c => (
-                  <option value={c.id} key={c.id}>{stamp(c.at)} {channelLabels[c.channel]} ({c.id})</option>
-                ))}
-              </select>
-            </label>
-          )}
+          <ContactSelect contacts={contacts} initial={initial} />
           <label className="field">
             지원 행동
             <select value={action} onChange={e => choose(e.target.value)}>
@@ -335,7 +340,13 @@ export function BenefitCard({ entry, path, done, contacts, initial }: BenefitCar
               <label className="field">확인 근거<input name="evidence" required /></label>
               <label className="field">
                 확인 일시 (한국 시간)
-                <input type="datetime-local" name="at" max={localTime(new Date())} required />
+                <input
+                  type="datetime-local"
+                  name="at"
+                  min={linked && entry.receipt_verified_at ? localTime(new Date(entry.receipt_verified_at)) : undefined}
+                  max={localTime(new Date())}
+                  required
+                />
               </label>
             </>
           )}
@@ -345,7 +356,7 @@ export function BenefitCard({ entry, path, done, contacts, initial }: BenefitCar
   );
 }
 
-function contactOptions(history: Contact[], saved?: SavedContact): LinkOption[] {
+export function contactOptions(history: Contact[], saved?: SavedContact): LinkOption[] {
   const contacts = history.filter(contact => contact.detail.result === 'SUCCESS').map(contact => ({
     id: contact.event_id,
     at: contact.occurred_at,
@@ -369,15 +380,21 @@ interface BenefitsProps {
   onSaved: () => void;
   focus?: string;
   saved?: SavedContact;
+  initialContact?: string;
 }
 
-export function Benefits({ path, onSaved, focus, saved }: BenefitsProps) {
+export function Benefits({ path, onSaved, focus, saved, initialContact }: BenefitsProps) {
   const [revision, setRevision] = useState(0);
   const [showAll, setAll] = useState(false);
   const url = path + '/benefits';
   const { value, error } = useData<BenefitList>(url, revision);
-  const history = useContactHistory(features.benefitContact ? path : null, revision);
+  const history = useContactHistory(path, revision);
   const options = history.value && contactOptions(history.value, saved);
+  const initial = initialContact ?? saved?.contact_id;
+  const missingContact = initial && options && !options.some(contact => contact.id === initial);
+  const reload = () => {
+    if (canLeave()) setRevision(n => n + 1);
+  };
   const jurisdiction = value?.jurisdiction;
   const entries = value && combineBenefits(value);
   const visible = focus && !showAll ? entries?.filter(entry => entry.benefit_id === focus) : entries;
@@ -388,16 +405,15 @@ export function Benefits({ path, onSaved, focus, saved }: BenefitsProps) {
       <p className="tiny">사전 확인 결과입니다. 신청 전 제도별 요건을 확인하세요.</p>
       {jurisdiction && (
         <div className="notice">
-          관할 행정동 · {jurisdiction.administrative_dongs.map(d => d.name).join(', ') || '미확인'}
+          관할 행정동 · {jurisdiction.administrative_dongs?.map(d => d.name).join(', ') || '미확인'}
           {jurisdiction.status !== 'RESOLVED' && ' · 관할 확인 필요'} · {jurisdiction.reference_date || '기준일 미제공'}
           {jurisdiction.source_url && /^https?:\/\//i.test(jurisdiction.source_url) && (
             <a className="source-link" href={jurisdiction.source_url} target="_blank" rel="noreferrer"> 관할 출처 ↗</a>
           )}
         </div>
       )}
-      {saved && !features.benefitContact && <p className="notice">현장 기록은 저장됐습니다. 현재 서버에서 혜택은 연락과 연결되지 않고 별도로 저장됩니다.</p>}
       {focus && !showAll && <button className="btn" onClick={() => setAll(true)}>모든 혜택 보기</button>}
-      {visible && (!features.benefitContact || options)
+      {visible && options && !missingContact
         ? (
           <>
             {visible.map(b => (
@@ -407,13 +423,14 @@ export function Benefits({ path, onSaved, focus, saved }: BenefitsProps) {
                 path={url}
                 done={onSaved}
                 contacts={options}
-                initial={saved?.contact_id}
+                initial={initial}
+                reload={reload}
               />
             ))}
             {!visible.length && <p>확인 가능한 혜택이 없습니다.</p>}
           </>
         )
-        : <Feedback error={error || history.error} retry={() => setRevision(revision + 1)} />}
+        : <Feedback error={missingContact ? '선택한 성공 연락을 확인할 수 없습니다.' : error || history.error} retry={reload} />}
     </section>
   );
 }

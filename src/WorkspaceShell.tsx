@@ -197,13 +197,13 @@ export function WorkspaceShell({
             <span className="demo-pill">가상 사례{dataMode === 'DEMO' && <span> (DEMO)</span>}</span>
             <button className="userbtn" aria-label={`현재 담당자 정보, ${workerName || '공통'} ${role}`} onClick={onAccount}>
               <span className="avatar" aria-hidden="true">{workerName?.slice(0, 1) || '담'}</span>
-              <strong>{workerName || (role === '공통 담당자' ? '공통 담당자' : role)}<span>{workerName ? role : district}</span></strong>
+              <strong>{workerName || role}<span>{workerName ? role : district}</span></strong>
               <ChevronDown size={14} />
             </button>
             <button
               className="icon-button logout"
-              aria-label="업무 화면 나가기"
-              title="업무 화면 나가기"
+              aria-label="로그아웃"
+              title="로그아웃"
               onClick={onLogout}
             >
               <LogOut size={17} />
