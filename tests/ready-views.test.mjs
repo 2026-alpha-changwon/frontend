@@ -398,6 +398,25 @@ test('오늘 방문 목록은 처리 상태를 표시하고 대상자 좌표를 
   assert.doesNotMatch(result, /35\.217|128\.675|href=/);
 });
 
+test('시설의 운영시간과 전화는 제공된 값만 표시하고 둘 다 비면 미제공을 한 번만 표시한다', () => {
+  const facility = {
+    id: 'f', name: '공공시설', type: '급식소', dong: '사파동',
+    missing: { opening_hours: '공개자료에 운영시간이 없습니다.', phone: '공개자료에 시설 전화번호가 없습니다.' }
+  };
+  function contact(hours, phone) {
+    const result = html(FacilityDirectory, { title: '시설', rows: [{ ...facility, hours, phone }] });
+    const cell = result.match(/<td data-label="운영시간 \/ 전화">(.*?)<\/td>/s)[1];
+    return cell.replace(/<[^>]+>/g, ' ').trim().replace(/\s+/g, ' ');
+  }
+  const hours = '09:00~18:00';
+  const phone = '055-000-0000';
+  assert.equal(contact(), '미제공');
+  assert.equal(contact(' ', '  '), '미제공');
+  assert.equal(contact(hours), hours);
+  assert.equal(contact(undefined, phone), phone);
+  assert.equal(contact(hours, phone), hours + ' ' + phone);
+});
+
 test('검증된 공개 좌표와 경로만 연결하고 누락된 지표에는 순위를 붙이지 않는다', () => {
   const facility = {
     id: 'f',
