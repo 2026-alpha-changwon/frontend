@@ -78,6 +78,8 @@ function filteredClientsPath(filters: ClientFilters, week: string, page: number)
 
 function ClientRow({ client, plan, hasPlans, open }: { client: Client; plan?: Plan; hasPlans: boolean; open: Props['open'] }) {
   const grade = currentGrade(client.risk);
+  const scoreInfo = client.field_info?.['risk.score'];
+  const restricted = scoreInfo?.status === 'RESTRICTED';
 
   return (
     <tr className="clickable" onClick={() => open(client.id)}>
@@ -88,12 +90,11 @@ function ClientRow({ client, plan, hasPlans, open }: { client: Client; plan?: Pl
       <td className="case-risk">
         <small className="risk-label">위험도</small>
         <span className={'badge ' + gradeTone[grade]}>{gradeLabels[grade]}</span>
-        <small className="score" title={client.field_info?.['risk.score']?.reason ?? undefined}>
-          {client.field_info?.['risk.score']?.status === 'RESTRICTED'
-            ? '권한 제한'
-            : client.risk.score === null ? '미산정' : client.risk.score + '점'}
-          {client.risk.stale ? ' (이전 계산)' : ''}
-        </small>
+        {(restricted || !client.risk.stale) && (
+          <small className="score" title={scoreInfo?.reason ?? undefined}>
+            {restricted ? '권한 제한' : client.risk.score === null ? '미산정' : client.risk.score + '점'}
+          </small>
+        )}
       </td>
       <td className="case-history">
         <div className="case-date">
