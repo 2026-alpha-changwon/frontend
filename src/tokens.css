@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  --font-body: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --text-sm: .875rem;
+  --text-body: 1rem;
+  --text-title: 1.25rem;
+  --text-display: 1.875rem;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+
+  --paper: #fff;
+  --canvas: #f3f3f3;
+  --surface: #f5f8f7;
+  --line: #e1eae7;
+  --field-edge: #81948f;
+  --button-edge: #c9d9d4;
+  --ink: #152d29;
+  --ink-soft: #354d48;
+  --muted: #586f69;
+  --accent: #007864;
+  --accent-dark: #00594d;
+  --accent-soft: #d9f2e9;
+  --hover: #f0faf6;
+  --focus: #00635f;
+  --hero: #dff4f1;
+  --mint: #c6efe2;
+  --sage: #e1efcf;
+  --peach: #ffe1d0;
+
+  --red: #ab342c;
+  --red-soft: #ffebe7;
+  --amber: #825205;
+  --amber-soft: #fff2d9;
+  --info: #2c5578;
+  --info-soft: #ebf3fa;
+  --chart-high: #d45a4e;
+  --chart-medium: #e7a338;
+  --chart-low: #188c82;
+  --chart-unknown: #92a4af;
+  --backdrop: rgb(13 36 41 / 42%);
+  --shadow: 0 8px 40px rgb(13 36 41 / 14%);
+
+  --radius: 20px;
+  --control-radius: 12px;
+  --hit: 44px;
+  --container: 1520px;
+  --rail: 104px;
+  --gutter: clamp(24px, 2.4vw, 40px);
+  --panel-pad: clamp(16px, 1.7vw, 24px);
+  --layout-gap: clamp(14px, 1.2vw, 20px);
+}
+@media (max-width: 60rem) {
+  :root { --gutter: 24px; --layout-gap: var(--space-md) }
+}
+@media (max-width: 40rem) {
+  :root { --gutter: 16px; --radius: 16px; --layout-gap: 12px; --text-display: 1.625rem; --text-title: 1.1875rem }
+}
+@media (max-width: 22rem) {
+  :root { --gutter: 12px; --panel-pad: 12px }
+}

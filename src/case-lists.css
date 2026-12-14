@@ -1,0 +1,211 @@
+.case-list {
+  container: cases / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.case-list .panel-head h2 small { margin-inline-start: var(--space-2xs); color: var(--accent); font-size: var(--text-body); white-space: nowrap }
+.case-list .panel-head { row-gap: var(--space-xs) }
+.case-list .toolbar { display: grid; gap: var(--form-gap); align-items: start }
+.case-list .toolbar > * { min-width: 0; max-width: 100% }
+.case-list > .connection-state { margin-inline: var(--panel-pad) }
+.client-filters { grid-template-columns: minmax(15rem, 1.5fr) repeat(3, minmax(0, 1fr)) }
+.client-filter-tools {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--form-gap);
+}
+.client-filter-tools summary {
+  width: fit-content;
+  min-height: var(--hit);
+  padding-block: var(--space-xs);
+  color: var(--accent);
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.8;
+}
+.client-filter-tools .field { max-width: 22rem; margin: var(--space-xs) 0 0 }
+.plan-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.plan-list-head > div { max-width: 100%; margin-inline-start: auto; text-align: end }
+.plan-list-head p[role=alert] { text-align: start; margin: var(--space-xs) 0 0 }
+
+.plan-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--layout-gap);
+}
+.plan-stat {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2xs);
+  padding: var(--section-gap) var(--panel-pad);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--paper);
+  text-align: start;
+}
+.plan-stat:hover { background: var(--hover) }
+.plan-stat[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.plan-stat > span { color: var(--ink-soft); font-weight: 600 }
+.plan-stat strong { white-space: nowrap; color: var(--accent-dark); font-size: 1.75rem; line-height: 1.4 }
+.plan-stat strong small { font-weight: 400; font-size: .9375rem; margin-inline-start: var(--space-2xs) }
+.plan-stat > small { text-wrap: balance }
+@container workspace (max-width: 48rem) {
+  .plan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+.today-visits > .panel-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section-gap) }
+.today-visits .public-plans, .today-visits .connection-state[role=alert] { margin: 0 }
+.today-visits .load-state { padding: var(--space-sm) 0; text-align: start; font-size: var(--text-sm) }
+.visit-order { margin: 0; padding-inline-start: 1.5rem }
+.visit-order li::marker { font-weight: 600; color: var(--accent) }
+.visit-order li + li { margin-top: var(--space-xs) }
+.visit-order li > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--section-gap) }
+.visit-order .btn { flex: 0 1 14rem; justify-content: start; text-align: start; font-size: var(--text-body); gap: var(--form-gap) }
+.visit-order .btn + * { flex: 1 1 18rem; min-width: 0 }
+.visit-order time {
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border-radius: var(--control-radius);
+  padding: var(--space-2xs) var(--space-sm);
+}
+.visit-order summary { padding-block: var(--space-xs); min-height: var(--hit) }
+
+.case-list table { table-layout: fixed; white-space: normal; min-width: 0 }
+.case-list th, .case-list td { padding-inline: var(--space-xs); overflow-wrap: anywhere; vertical-align: middle }
+.case-list th { white-space: nowrap; padding-block: var(--space-sm) }
+.case-list td { font-size: var(--text-body); padding-block: var(--section-gap) }
+.case-list tr:focus-within { background-color: var(--hover) }
+.case-list .badge { max-width: 100%; white-space: normal }
+.case-list .score { display: block; margin-block-start: var(--space-2xs); font-size: var(--text-sm); line-height: 1.55 }
+.case-list .rank { min-width: 1.75rem; min-height: 1.75rem; font-size: var(--text-body) }
+.case-person { display: grid; gap: var(--space-2xs) }
+.case-person > small { display: flex; flex-wrap: wrap; gap: var(--space-3xs) var(--space-xs) }
+.case-person .tiny { font-weight: 400; white-space: nowrap }
+.case-date { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs) }
+.case-date + .case-date { margin-top: var(--space-2xs) }
+.case-date small { white-space: nowrap }
+.case-date > span, .case-date > strong { font-size: .9375rem; white-space: nowrap }
+.case-history .case-date > span, .case-history .case-date > strong { margin-inline-start: auto }
+.case-inline-label, .case-risk .risk-label { display: none }
+.case-list :is(th, td):where(:first-child) { padding-inline-start: var(--panel-pad) }
+.case-list :is(th, td):where(:last-child) { padding-inline-end: var(--panel-pad); text-align: center }
+.client-dates th:first-child { width: calc(var(--panel-pad) + 4rem + var(--space-xs)); text-align: center }
+.client-dates th:nth-child(2) { width: 18% }
+.client-dates th:nth-child(3) { width: 6.75rem }
+.client-dates th:nth-child(4), .weekly-plans th:nth-child(4) { width: 17rem }
+.client-dates th:nth-child(5) { width: 7.5rem }
+.client-dates th:last-child { width: calc(var(--panel-pad) + var(--hit) + var(--space-xs)) }
+.case-rank { text-align: center }
+.case-open .btn { min-width: var(--hit); padding-inline: 0 }
+.case-action .badge { margin-inline-start: var(--space-xs) }
+.weekly-plans th:first-child { width: 18% }
+.weekly-plans th:nth-child(2) { width: 9rem }
+.weekly-plans th:nth-child(5) { width: 6.5rem; text-align: center }
+.weekly-plans th:last-child { width: calc(var(--panel-pad) + 8rem + var(--space-xs)) }
+.plan-status { text-align: center }
+.weekly-plans .case-name button { color: var(--accent-dark); min-height: var(--hit); max-width: 100% }
+.weekly-plans .case-name button:hover strong { text-decoration: underline; text-underline-offset: 3px }
+.plan-reason .score span { display: inline-block }
+.plan-channel .rank { font-size: var(--text-sm); font-weight: 600; background: var(--surface); padding-inline: var(--space-2xs) }
+.plan-channel strong { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) }
+.plan-channel .badge { margin-block-start: var(--space-2xs) }
+.plan-actions .actions { display: grid; gap: var(--space-xs); justify-content: stretch }
+.plan-actions .btn { white-space: nowrap }
+
+/* 날짜와 조치 열을 함께 표시할 공간이 부족하면 한 행을 여러 줄로 나눈다. */
+@container cases (max-width: 64rem) {
+  .client-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .client-filters .search { grid-column: 1 / -1 }
+  .case-list table, .case-list tbody { display: block; width: 100% }
+  .case-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .case-list tbody tr {
+    display: grid;
+    align-items: center;
+    gap: var(--form-gap) var(--section-gap);
+    padding: var(--section-gap) var(--panel-pad);
+    border-block-start: 1px solid var(--line);
+  }
+  .case-list tbody tr > td { min-width: 0; padding: 0; border: 0 }
+  .case-inline-label { display: inline }
+  .case-action .case-inline-label { margin-inline-end: var(--space-xs) }
+  .client-dates tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto 16rem auto;
+    grid-template-areas:
+      "rank name   risk history open"
+      ".    action action next open";
+  }
+  .case-rank { grid-area: rank }
+  .case-name { grid-area: name }
+  .case-risk { grid-area: risk; text-align: end }
+  .case-history { grid-area: history }
+  .case-next { grid-area: next }
+  .case-action { grid-area: action }
+  .case-open { grid-area: open }
+  .case-next .case-date strong { margin-inline-start: auto }
+  .weekly-plans tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto 16rem;
+    grid-template-areas:
+      "name   channel status"
+      "reason reason  history"
+      "reason reason  actions";
+  }
+  .plan-channel { grid-area: channel }
+  .plan-status { grid-area: status; text-align: end }
+  .plan-reason { grid-area: reason }
+  .plan-actions { grid-area: actions }
+  .plan-actions .actions { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .plan-actions .btn { padding-inline: var(--space-2xs); min-height: var(--hit) }
+}
+
+@container cases (max-width: 45rem) {
+  .case-list .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .case-list .toolbar select[name=region_id] { grid-column: 1 / -1 }
+  .case-list tbody tr { column-gap: var(--space-xs) }
+  .client-dates tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "rank name risk open"
+      "history history history history"
+      "next next next next"
+      "action action action action";
+  }
+  .case-list .case-date + .case-date { margin-top: var(--space-xs) }
+  .case-list .case-date span, .case-list .case-date strong { font-size: var(--text-body) }
+  .case-action strong { color: var(--accent-dark) }
+  .weekly-plans tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name status"
+      "channel channel"
+      "reason reason"
+      "history history"
+      "actions actions";
+  }
+  .plan-channel { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) }
+  .plan-channel .badge, .plan-channel .score { margin: 0 }
+}
+
+@container cases (max-width: 28rem) {
+  .case-list .client-filters { grid-template-columns: minmax(0, 1fr) }
+  .client-dates tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rank name open"
+      "risk risk risk"
+      "history history history"
+      "next next next"
+      "action action action";
+  }
+  .case-risk { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) }
+  .case-risk .score { margin: 0 }
+  .case-risk .risk-label { display: inline; margin-inline-end: auto }
+  .plan-list-head > div, .plan-list-head .btn.primary { width: 100%; text-align: start }
+}
+
+@container cases (max-width: 20rem) {
+  .case-list .plan-filters, .plan-actions .actions { grid-template-columns: minmax(0, 1fr) }
+  .case-list .case-date span, .case-list .case-date strong { font-size: .9375rem }
+}

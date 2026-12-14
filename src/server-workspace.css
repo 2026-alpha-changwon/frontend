@@ -1,0 +1,289 @@
+.case-dialog {
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  padding: 0;
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+  overflow: auto;
+  scroll-padding-block: 80px var(--space-lg);
+}
+.case-dialog::backdrop { background: var(--backdrop) }
+.case-dialog.modal { margin: auto; width: min(540px,100%); max-width: calc(100% - 24px); max-height: 90dvh; border-radius: var(--radius) }
+.case-dialog.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(1080px,100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  background: var(--canvas);
+}
+.modal-head, .drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-wrap: nowrap;
+  padding: var(--space-sm) var(--panel-pad);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.modal-body, .drawer-body, .client-profile, .login-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-gap);
+}
+.modal-body, .drawer-body {
+  padding: var(--panel-pad);
+  padding-bottom: max(var(--panel-pad), env(safe-area-inset-bottom));
+}
+.case-dialog :is(.modal-body, .drawer-body, .client-profile) > :is(.field, .notice, [role=alert]) { margin: 0 }
+.result-list button, .account-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-sm);
+  min-height: 52px;
+  width: 100%;
+  text-align: left;
+  padding-block: var(--space-sm);
+  border-top: 1px solid var(--line);
+}
+.result-list button:hover, .account-option:hover { background: var(--hover); color: var(--accent-dark) }
+.result-list button .tiny { margin-left: auto }
+.score { display: block; color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-2xs) }
+
+.client-profile { container: profile / inline-size }
+.profile-top, .profile-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--layout-gap);
+}
+.profile-summary, .profile-card { padding: var(--panel-pad); overflow-wrap: anywhere }
+.profile-summary { background: var(--hero) }
+.profile-identity, .profile-identity p, .profile-card-head, .profile-card-head h2,
+.risk-value, .risk-caption, .risk-footer { display: flex; align-items: center; gap: var(--space-xs) }
+.profile-identity, .profile-card-head, .risk-caption, .risk-footer { flex-wrap: wrap }
+.profile-card-head, .risk-caption, .risk-footer { justify-content: space-between }
+.profile-identity { gap: var(--space-sm) }
+.profile-identity > div { flex: 1; min-width: 0 }
+.profile-avatar { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--accent); background: var(--paper) }
+.profile-identity h2 { font-size: 1.5rem }
+.profile-identity p { color: var(--ink-soft); font-size: var(--text-sm) }
+.profile-dates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--form-gap);
+  margin-top: var(--section-gap);
+  padding-top: var(--section-gap);
+  border-top: 1px solid rgb(0 89 77 / 15%);
+}
+.profile-dates dt { color: var(--ink-soft); font-size: var(--text-sm) }
+.profile-dates dd { font-weight: 600; margin-top: var(--space-2xs); font-size: .9375rem; font-variant-numeric: tabular-nums }
+.profile-dates div:last-child dd { color: var(--accent-dark) }
+.profile-actions { display: grid; align-content: center; gap: var(--form-gap) }
+.profile-actions .btn[aria-pressed=true] { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--paper) }
+.client-profile .tabs { background: var(--paper) }
+.profile-notes { background: var(--sage) }
+.profile-notes ul { margin: 0; padding-inline-start: 1.2em }
+.profile-notes li + li { margin-top: var(--space-sm) }
+.profile-notes li::marker { color: var(--accent) }
+.profile-card-head, .profile-card > h2 { margin-bottom: var(--section-gap) }
+.profile-card-head h2 svg, .factor-evidence a { color: var(--accent) }
+.profile-card-head > span, .risk-footer, .risk-stamp { color: var(--muted); font-size: var(--text-sm) }
+.profile-risk { container: risk / inline-size }
+.case-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--layout-gap); margin-bottom: var(--space-xs) }
+.case-facts div { border-top: 1px solid var(--line); padding-block: var(--space-sm) }
+.case-facts div:last-child:nth-child(odd) { grid-column: 1 / -1 }
+.case-facts dt, .case-facts small { font-size: var(--text-sm); color: var(--muted); line-height: 1.55 }
+.case-facts dd { margin-top: var(--space-2xs); font-size: .9375rem }
+.case-facts small { display: block }
+
+.risk-layout { display: grid; grid-template-columns: minmax(13rem,1fr) minmax(0,2fr); gap: var(--layout-gap) }
+.risk-reading { display: flex; flex-direction: column; gap: var(--space-sm); background: var(--surface); padding: var(--section-gap); color: var(--ink); border-radius: var(--control-radius) }
+.risk-reading:only-child { grid-column: 1 / -1 }
+.risk-caption, .factor-heading { font-weight: 700 }
+.risk-caption span { font-size: var(--text-sm); font-weight: 400 }
+.risk-value { flex-wrap: wrap }
+.risk-value strong { font-size: 2.5rem; line-height: 1.2; white-space: nowrap }
+.risk-value .unscored { font-size: 1.5rem }
+.risk-value small { font-size: var(--text-body); margin-left: var(--space-2xs); color: inherit }
+.risk-stamp { margin-top: auto; display: grid; gap: var(--space-2xs) }
+.factor-heading { margin-bottom: var(--space-xs) }
+.risk-factor { border-top: 1px solid var(--line) }
+.risk-factor summary { list-style: none; display: flex; gap: var(--space-xs); align-items: center; min-height: var(--hit); padding-block: var(--space-xs) }
+.risk-factor summary::-webkit-details-marker { display: none }
+.risk-factor summary:hover, .timeline-item summary:hover { background: var(--hover) }
+.risk-factor summary small { display: block }
+.risk-factor summary strong { margin-left: auto; white-space: nowrap; color: var(--accent) }
+.risk-factor summary svg { color: var(--muted) }
+.risk-factor[open] summary svg { transform: rotate(180deg) }
+.factor-evidence { padding: var(--space-2xs) 0 var(--space-sm); font-size: .9375rem }
+.factor-evidence p { margin-top: var(--space-xs) }
+.factor-evidence p + p { color: var(--muted) }
+.factor-evidence a { text-decoration: underline }
+.risk-footer { margin-top: var(--space-md); padding-top: var(--space-xs); border-top: 1px solid var(--line) }
+.risk-footer .btn { margin-left: auto }
+.timeline-item { border-top: 1px solid var(--line) }
+.timeline-item[open] { padding-bottom: var(--section-gap) }
+.timeline-item p, .timeline-item summary { line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line }
+.timeline-item summary, .notice summary, .benefit-card summary { padding-block: var(--space-sm) }
+.timeline-item summary small { display: inline-block; padding-right: var(--space-xs) }
+.timeline-item summary, .check-suggestion summary, .notice summary { cursor: pointer; color: var(--accent); font-weight: 600 }
+.timeline-item p, .benefit-card p, .notice p { margin-block: var(--space-2xs) }
+.benefit-card { padding-top: var(--section-gap); border-top: 1px solid var(--line) }
+.benefit-card + .benefit-card, .benefit-card form, .profile-benefits > .notice { margin-top: var(--section-gap) }
+.profile-benefits > h2 { margin-bottom: var(--space-2xs) }
+.profile-benefits > .tiny { margin-bottom: var(--section-gap) }
+.benefit-info { margin-block: var(--section-gap); font-size: .9375rem }
+.benefit-info > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-xs); padding-block: var(--space-xs) }
+.benefit-info dt { font-weight: 600; color: var(--muted) }
+.service-detail, .receipt, .check-suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+  overflow-wrap: anywhere;
+}
+.check-suggestion { font-size: .9375rem; border-radius: var(--radius); padding: var(--panel-pad); background: var(--paper) }
+.check-suggestion > .btn { justify-self: start }
+.service-detail { padding: var(--section-gap); background: var(--surface); border-radius: var(--control-radius) }
+.service-event { padding-block: var(--space-xs); border-top: 1px solid var(--line); font-size: .9375rem }
+
+.record-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--form-gap);
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.record-fields > *, .record-fields .field, .record-fields select, .record-fields input { min-width: 0 }
+.record-fields > h3, .record-fields .field, .record-fields > .notice, .record-fields > [role=alert] { margin-block: 0 }
+.record-fields .notice { max-width: 100%; overflow-wrap: anywhere }
+.record-fields .notice > .field { margin-top: var(--form-gap) }
+.record-fields .form-grid { gap: var(--form-gap) }
+.record-fields .form-grid > .field { min-width: 0 }
+.record-fields button { justify-self: start }
+.record-fields > .btn.primary { margin-top: var(--space-2xs) }
+.record-fields select, .record-fields textarea { max-width: 100% }
+.check-heading small { margin-left: var(--space-2xs); white-space: nowrap }
+.crisis-check { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--hit); cursor: pointer }
+.crisis-check input { flex: none; margin: 0 }
+.check-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 35%); align-items: center }
+.check-row label small { color: var(--red); font-weight: 600; white-space: nowrap }
+.check-list { min-width: 0; margin-top: var(--space-2xs) }
+.check-list .check-heading { margin-bottom: var(--space-2xs) }
+
+.profile-referrals > h3 { margin-block: var(--section-gap) var(--form-gap) }
+.profile-referrals .table-footer { padding-inline: 0 }
+.profile-referrals .table-wrap + .table-footer { padding-bottom: 0 }
+.referral-list { container: referrals / inline-size }
+.referral-table td { overflow-wrap: anywhere }
+@container referrals (width > 47rem) {
+  .referral-table :is(th, td):first-child { padding-inline-start: var(--panel-pad) }
+  .referral-table :is(th, td):last-child { padding-inline-end: var(--panel-pad) }
+  .profile-card .referral-table :is(th, td):first-child { padding-inline-start: 0 }
+  .profile-card .referral-table :is(th, td):last-child { padding-inline-end: 0 }
+}
+.referral-entry td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums }
+.referral-table th:last-child, .referral-entry td:last-child { text-align: center }
+.referral-entry button { white-space: nowrap }
+.referral-entry:has([aria-expanded=true]) { background: var(--hover) }
+.referral-entry [aria-expanded=true] { color: var(--accent-dark); border-color: var(--accent) }
+@container referrals (max-width: 47rem) {
+  .referral-entry td:last-child { text-align: right }
+  .referral-table, .referral-table tbody { display: block; width: 100% }
+  .referral-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+  .referral-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: var(--section-gap) var(--panel-pad); gap: var(--form-gap) var(--space-xs); border-bottom: 1px solid var(--line) }
+  .referral-table td { padding: 0; border: 0; min-width: 0 }
+  .referral-entry td:nth-child(2), .referral-table [colspan] { grid-column: 1 / -1 }
+  .referral-entry td:nth-child(4) { grid-area: 1 / 2; text-align: right }
+  .referral-entry td:nth-child(3) { font-size: var(--text-sm) }
+  .referral-entry td:nth-child(3)::before { content: '요청 '; color: var(--muted) }
+  .referral-table .score { margin-top: 0 }
+  .profile-card .referral-table tr { padding-inline: 0 }
+  .referral-table tr:last-child { border-bottom: 0 }
+}
+@container profile (max-width: 55rem) {
+  .profile-top, .profile-overview { grid-template-columns: minmax(0, 1fr) }
+  .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--form-gap) }
+}
+@container risk (max-width: 31rem) {
+  .risk-layout { grid-template-columns: minmax(0, 1fr) }
+  .risk-reading { gap: var(--space-xs) }
+  .risk-value strong { font-size: 2rem }
+}
+@container profile (max-width: 39rem) {
+  .case-facts, .check-row, .record-fields .form-grid, .profile-dates { grid-template-columns: minmax(0, 1fr) }
+  .profile-dates { gap: var(--space-xs); padding-top: var(--form-gap); margin-top: var(--form-gap) }
+  .profile-dates div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2xs) var(--space-xs) }
+  .profile-dates dd { margin: 0 0 0 auto }
+  .check-row { gap: var(--space-xs) }
+  .check-row select, .record-fields > .btn.primary { width: 100% }
+  .profile-actions { gap: var(--space-xs) }
+  .profile-actions .btn, .profile-card-head .btn { font-size: var(--text-sm); padding-inline: var(--space-xs) }
+  .client-profile .tabs button { font-size: var(--text-sm); padding-inline: 0 }
+  .benefit-info > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs) }
+}
+@container profile (max-width: 21rem) {
+  .profile-dates dd { font-size: var(--text-sm) }
+  .client-profile .tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .profile-identity { gap: var(--space-xs) }
+  .profile-avatar { width: 36px; height: 36px }
+  .profile-card-head .btn { width: 100% }
+  .profile-actions { grid-template-columns: minmax(0, 1fr) }
+  .record-fields input[type=datetime-local] { padding-inline: var(--space-xs) }
+}
+@container referrals (max-width: 21rem) {
+  .referral-entry td:nth-child(3), .referral-entry td:last-child { grid-column: 1 / -1 }
+  .referral-entry td:last-child .btn { width: 100% }
+}
+
+.login-page { min-height: 100dvh; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); background: var(--paper) }
+.login-brand {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: clamp(var(--space-xl),6vw,96px);
+  padding-bottom: min(31vw,460px);
+  background: var(--hero);
+}
+.login-brand::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: auto 0 0 auto;
+  width: min(100%,720px);
+  aspect-ratio: 3/2;
+  background: url('/care-visit.jpg') center 12% / cover no-repeat;
+  filter: hue-rotate(-94deg) saturate(.78) brightness(1.04);
+  mask-image: linear-gradient(to bottom,transparent,var(--ink) 12%);
+}
+.login-brand h1 { font-size: 2rem }
+.login-brand strong { color: var(--accent-dark) }
+.login-form { display: grid; place-items: center; padding: 32px var(--gutter) }
+.login-box { max-width: 400px; width: 100% }
+.modal .login-box { max-width: none }
+.login-box p, .login-box footer { color: var(--muted); margin: 0; line-height: 1.7 }
+.login-box footer { font-size: var(--text-sm); margin-bottom: 0 }
+.account-option { color: var(--accent-dark); background: var(--paper); border: 1px solid var(--accent); border-radius: var(--control-radius) }
+.account-option { padding: var(--space-xs) var(--space-sm) }
+.account-option svg { margin-left: auto }
+.login-box .btn.primary { width: 100% }
+@media (max-width: 48rem) {
+  .login-page { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr }
+  .login-brand { padding: 32px var(--gutter); gap: var(--space-xs) }
+  .login-brand::after { width: 40%; max-height: 100%; mask-image: linear-gradient(to right,transparent,var(--ink) 24%) }
+  .login-brand p { max-width: 60% }
+  .login-form { align-items: start; padding: 32px var(--gutter) }
+}
+@media (max-width: 32rem) {
+  .login-brand::after { display: none }
+  .login-brand h1 { font-size: var(--text-display) }
+  .login-brand p { max-width: 100% }
+}

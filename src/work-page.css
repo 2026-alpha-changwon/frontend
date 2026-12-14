@@ -1,0 +1,93 @@
+/* 업무 화면과 상세 창만 같은 간격을 쓴다. 홈의 간격은 dashboard.css에서 관리한다. */
+.work-page, .case-dialog, .login-page {
+  --layout-gap: var(--space-md);
+  --panel-pad: var(--space-lg);
+  --section-gap: var(--space-md);
+  --form-gap: var(--space-sm);
+}
+@media (max-width: 64rem) {
+  .work-page, .case-dialog, .login-page { --panel-pad: 20px }
+}
+@media (max-width: 40rem) {
+  .work-page, .case-dialog, .login-page {
+    --layout-gap: var(--space-sm);
+    --panel-pad: var(--space-md);
+  }
+}
+@media (max-width: 22rem) {
+  .work-page, .case-dialog, .login-page { --panel-pad: var(--space-sm) }
+}
+
+@media screen {
+  .work-page {
+    container: workspace / inline-size;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-content: start;
+    gap: var(--layout-gap);
+  }
+  .work-page > * { grid-column: 1 / -1; min-width: 0; margin-block: 0 }
+  .work-page > [role=alert] { margin-block: 0 }
+  .work-page > .page-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--form-gap);
+  }
+  .work-page > .page-title > :only-child { grid-column: 1 / -1 }
+  .work-page > .context-line > div { min-width: 0 }
+  .work-page > .context-line > div + div { margin-inline-start: auto }
+  :where(.work-page) .panel-head {
+    padding: var(--panel-pad) var(--panel-pad) var(--section-gap);
+    gap: var(--form-gap);
+    align-items: center;
+  }
+  :where(.work-page) .panel-head:only-child { padding-block-end: var(--panel-pad) }
+  :where(.work-page) .toolbar {
+    padding: 0 var(--panel-pad) var(--section-gap);
+    gap: var(--form-gap);
+  }
+  :where(.work-page) .table-footer { gap: var(--form-gap); padding: var(--form-gap) var(--panel-pad) }
+  :where(.work-page) .table-footer > .actions { margin-inline-start: auto }
+  .work-page .panel-body > .connection-state { margin-block: 0 }
+  .work-page .panel-body > .load-state { padding-inline: 0 }
+  .work-page > .notice { padding-inline: var(--panel-pad) }
+}
+
+:is(.referral-panel, .client-profile) .tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border: 0;
+  border-radius: calc(var(--control-radius) + var(--space-2xs));
+  background: var(--surface);
+}
+:is(.referral-panel, .client-profile) .tabs button {
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--control-radius);
+}
+:is(.referral-panel, .client-profile) .tabs .active { background: var(--accent-soft); color: var(--accent-dark) }
+.referral-panel .panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+.referral-panel .panel-head > :only-child { grid-column: 1 / -1 }
+.referral-panel .panel-head h2 small { color: var(--accent); font-size: var(--text-body); white-space: nowrap }
+.referral-panel .tabs { min-width: 14rem }
+.referral-panel .toolbar select { width: 14rem; margin-inline-start: auto }
+.assignment-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.assignment-panel .panel-head time { white-space: nowrap; font-variant-numeric: tabular-nums }
+
+@container workspace (max-width: 42rem) {
+  .work-page > .page-title, .referral-panel .panel-head { grid-template-columns: minmax(0, 1fr) }
+  .work-page > .page-title > :is(.btn, .date-chip), .referral-panel .toolbar select { width: 100% }
+  .referral-panel .tabs { min-width: 0 }
+  .assignment-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .assignment-filters input { grid-column: 1 / -1 }
+}
+@container workspace (max-width: 28rem) {
+  .assignment-filters { grid-template-columns: minmax(0, 1fr) }
+  .assignment-panel .panel-head { display: grid; gap: var(--space-2xs) }
+  .work-page > .context-line { display: grid; gap: var(--space-2xs) }
+  .work-page > .context-line > div + div { margin-inline-start: 0 }
+}
