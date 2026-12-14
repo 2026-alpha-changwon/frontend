@@ -55,7 +55,7 @@
 .score { display: block; color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-2xs) }
 
 .client-profile { container: profile / inline-size }
-.profile-top, .profile-overview {
+.profile-top {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--layout-gap);
@@ -85,10 +85,6 @@
 .profile-actions { display: grid; align-content: center; gap: var(--form-gap) }
 .profile-actions .btn[aria-pressed=true] { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--paper) }
 .client-profile .tabs { background: var(--paper) }
-.profile-notes { background: var(--sage) }
-.profile-notes ul { margin: 0; padding-inline-start: 1.2em }
-.profile-notes li + li { margin-top: var(--space-sm) }
-.profile-notes li::marker { color: var(--accent) }
 .profile-card-head, .profile-card > h2 { margin-bottom: var(--section-gap) }
 .profile-card-head h2 svg, .factor-evidence a { color: var(--accent) }
 .profile-card-head > span, .risk-footer, .risk-stamp { color: var(--muted); font-size: var(--text-sm) }
@@ -116,24 +112,33 @@
 .risk-reading { display: flex; flex-direction: column; gap: var(--space-sm); background: var(--surface); padding: var(--section-gap); color: var(--ink); border-radius: var(--control-radius) }
 .risk-reading:only-child { grid-column: 1 / -1 }
 .risk-caption, .factor-heading { font-weight: 700 }
-.risk-caption span { font-size: var(--text-sm); font-weight: 400 }
 .risk-value { flex-wrap: wrap }
 .risk-value strong { font-size: 2.5rem; line-height: 1.2; white-space: nowrap }
 .risk-value .unscored { font-size: 1.5rem }
 .risk-value small { font-size: var(--text-body); margin-left: var(--space-2xs); color: inherit }
 .risk-stamp { margin-top: auto; display: grid; gap: var(--space-2xs) }
-.factor-heading { margin-bottom: var(--space-xs) }
+.factor-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs); margin-bottom: var(--space-xs) }
+.factor-heading small { font-weight: 500; margin-right: calc(15px + var(--space-sm)) }
 .risk-factor { border-top: 1px solid var(--line) }
-.risk-factor summary { list-style: none; display: flex; gap: var(--space-xs); align-items: center; min-height: var(--hit); padding-block: var(--space-xs) }
+.risk-factor summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto 15px;
+  gap: var(--space-2xs) var(--space-sm);
+  align-items: center;
+  min-height: var(--hit);
+  padding-block: var(--space-sm);
+}
 .risk-factor summary::-webkit-details-marker { display: none }
 .risk-factor summary:hover, .timeline-item summary:hover { background: var(--hover) }
-.risk-factor summary small { display: block }
-.risk-factor summary strong { margin-left: auto; white-space: nowrap; color: var(--accent) }
+.factor-reason { color: var(--ink-soft); font-size: .9375rem }
+.factor-points { color: var(--accent); white-space: nowrap; text-align: right }
+.factor-points small { display: inline-block; margin-left: var(--space-2xs); min-width: 2.5rem; font-weight: 500 }
 .risk-factor summary svg { color: var(--muted) }
 .risk-factor[open] summary svg { transform: rotate(180deg) }
-.factor-evidence { padding: var(--space-2xs) 0 var(--space-sm); font-size: .9375rem }
-.factor-evidence p { margin-top: var(--space-xs) }
-.factor-evidence p + p { color: var(--muted) }
+.factor-evidence { padding: 0 0 var(--space-sm); font-size: var(--text-sm); color: var(--ink-soft) }
+.factor-evidence p + p, .factor-evidence .bar-track + p { margin-top: var(--space-xs) }
+.factor-evidence .factor-source { color: var(--muted) }
 .factor-evidence a { text-decoration: underline }
 .risk-footer { margin-top: var(--space-md); padding-top: var(--space-xs); border-top: 1px solid var(--line) }
 .risk-footer .btn { margin-left: auto }
@@ -219,13 +224,18 @@
   .referral-table tr:last-child { border-bottom: 0 }
 }
 @container profile (max-width: 55rem) {
-  .profile-top, .profile-overview { grid-template-columns: minmax(0, 1fr) }
+  .profile-top { grid-template-columns: minmax(0, 1fr) }
   .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--form-gap) }
 }
-@container risk (max-width: 31rem) {
+@container risk (max-width: 45rem) {
   .risk-layout { grid-template-columns: minmax(0, 1fr) }
   .risk-reading { gap: var(--space-xs) }
   .risk-value strong { font-size: 2rem }
+}
+@container risk (max-width: 32rem) {
+  .risk-factor summary { grid-template-columns: minmax(0, 1fr) auto 15px; column-gap: var(--space-xs) }
+  .factor-heading small { margin-right: calc(15px + var(--space-xs)) }
+  .factor-reason { grid-area: 2 / 1 / auto / -1; font-size: var(--text-sm) }
 }
 @container profile (max-width: 39rem) {
   .case-facts, .check-row, .record-fields .form-grid, .profile-dates { grid-template-columns: minmax(0, 1fr) }

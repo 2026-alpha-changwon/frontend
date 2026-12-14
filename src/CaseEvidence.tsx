@@ -80,6 +80,7 @@ const riskLabels: Record<string, string> = { HIGH: '높음', MEDIUM: '보통', L
 
 export function CaseFacts({ d: client }: { d: ClientDetail }) {
   const { profile, field_info: fields } = client;
+  const risk = client.risk.stale ? null : client.risk;
 
   function fact(key: string, title: string, value: unknown) {
     const path = key.split('.');
@@ -126,8 +127,8 @@ export function CaseFacts({ d: client }: { d: ClientDetail }) {
         {fact('profile.mobility', '이동 상태', profile?.mobility)}
         {fact('profile.cooling_vulnerable', '냉방 취약', profile?.cooling_vulnerable)}
         {fact('profile.heating_vulnerable', '난방 취약', profile?.heating_vulnerable)}
-        {fact('risk.score', '점수 자료', client.risk.score)}
-        {fact('risk.grade', '등급 자료', client.risk.grade && riskLabels[client.risk.grade])}
+        {fact('risk.score', '점수 자료', risk?.score)}
+        {fact('risk.grade', '등급 자료', risk?.grade && riskLabels[risk.grade])}
         {fact('benefits', '혜택 현황', client.benefits?.map(b => [
           b.benefit_name,
           b.support_status && '지원 ' + label(b.support_status),

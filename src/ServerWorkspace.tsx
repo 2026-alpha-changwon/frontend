@@ -224,15 +224,11 @@ export function Profile({
       {showSavedAdvice && <NextCheck key={receipt.contact_id} clientId={id} contactId={receipt.contact_id} />}
       {tab === 'summary' && (
         <>
-          <div className="profile-overview">
-            <RiskPanel id={id} onSaved={() => onSaved('위험점수 재계산을 요청했습니다.')} />
-            <section className="profile-card profile-notes">
-              <h2>확인할 근거</h2>
-              {client.risk.summary.length
-                ? <ul>{client.risk.summary.map((reason, i) => <li key={i}>{reason}</li>)}</ul>
-                : <p>제공된 근거가 없습니다.</p>}
-            </section>
-          </div>
+          <RiskPanel
+            id={id}
+            fields={client.field_info}
+            onSaved={() => onSaved('위험점수 재계산을 요청했습니다.')}
+          />
           {client.last_attempt_at && <LatestCheck clientId={id} />}
           <CaseFacts d={client} />
           <NearbyResources clientId={id} revision={rev} />

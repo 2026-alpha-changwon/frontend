@@ -16,6 +16,7 @@ after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/' + name);
 const html = (component, props) => renderToStaticMarkup(createElement(component, props));
 const { factorWidth, Review } = await load('ServerWorkspace.tsx');
+const { RiskReading } = await load('RiskPanel.tsx');
 const { ContactForm, ContactReceipt, retainAnswers } = await load('ContactForm.tsx');
 const { CaseFacts, EventDetail } = await load('CaseEvidence.tsx');
 const { eligibleSuggestions, BenefitCard } = await load('ServerServices.tsx');
@@ -81,6 +82,108 @@ test('최신 점수와 계획의 추천 당시 점수, 연락 시도와 성공 �
   for (const text of ['80점', '최근 연락 시도', '최근 성공 확인', '2026-12-11 11:00', '2026-12-07 08:44', '다음 확인일', '2026-12-15']) assert.ok(list.includes(text), text);
   for (const text of ['40점', '추천 당시 점수', '2026-12-07 08:44', '혜택 확인 필요', plan.recommendation_reason]) assert.ok(plans.includes(text), text);
   assert.doesNotMatch(plans, /80점/);
+});
+
+test('유효기간이 지난 점수와 등급은 대상자 목록과 상세 자료에 노출하지 않는다', () => {
+  const d = { ...client, risk: { ...client.risk, stale: true } };
+  const row = person => html(ClientList, {
+    clients: { value: [person] }, plans: { value: [] }, initialFilter: '', week, revision: 0,
+    retry: noop, open: noop, pick: noop
+  }).match(/<td class="case-risk">.*?<\/td>/s)[0];
+  assert.match(row(d), /자료 미확인/);
+  assert.doesNotMatch(row(d), /이전 계산|80점|높음|미산정/);
+  assert.match(row({ ...d, field_info: { 'risk.score': { status: 'RESTRICTED' } } }), /권한 제한/);
+  assert.match(row({ ...d, risk: { ...client.risk, score: null } }), /미산정/);
+  const facts = html(CaseFacts, { d });
+  assert.match(facts, /점수 자료<\/dt><dd>미확인/);
+  assert.match(facts, /등급 자료<\/dt><dd>미확인/);
+});
+
+test('위험점수 상세에서 오래된 기여도를 숨기고 유효한 0점은 그대로 보여 준다', () => {
+  const snapshot = {
+    ...client.risk, stale: true, calculated_at: at, model_version: 'v1',
+    factors: [{ factor_code: 'INCOME', contribution: 18, normalized_value: 60 }]
+  };
+  const hidden = html(RiskReading, { snapshot });
+  assert.match(hidden, /현재 유효한 위험점수가 없습니다/);
+  assert.doesNotMatch(hidden, /이전 계산|80|위험도 높음|항목별 기여도|18점/);
+  const fresh = html(RiskReading, { snapshot: { ...snapshot, stale: false, grade: 'LOW', score: 0, factors: [] } });
+  assert.match(fresh, /<strong>0<small>점/);
+  assert.match(fresh, /위험도 낮음/);
+  assert.match(html(RiskReading, { snapshot: null }), /저장된 계산 결과가 없습니다/);
+});
+
+function riskRow(factor_code, values, overrides = {}, fields) {
+  const factor = {
+    factor_code, input_status: 'KNOWN', weight: 0.25, normalized_value: 100, contribution: 25,
+    evidence_text: '확인된 입력으로 100점을 계산했습니다.', missing_reason: null,
+    raw_input: { values, statuses: Object.fromEntries(Object.keys(values).map(key => [key, 'KNOWN'])) },
+    source_label: '산정 자료', reference_at: at, ...overrides
+  };
+  const snapshot = {
+    ...client.risk, stale: false, as_of_at: '2026-12-06T15:15:00Z', calculated_at: at,
+    model_version: 'v1', factors: [factor]
+  };
+  const markup = html(RiskReading, { snapshot, fields });
+  assert.doesNotMatch(markup, /확인된 입력|점을 계산했습니다|확인할 근거|undefined/);
+  return {
+    row: markup.match(/<summary>(.*?)<\/summary>/s)[1].replace(/<[^>]*>/g, ''),
+    detail: markup.match(/<div class="factor-evidence">(.*?)<\/details>/s)[1]
+  };
+}
+
+test('항목을 펼치기 전에도 사유와 반영 점수, 배점을 함께 표시한다', () => {
+  const income = riskRow('INCOME', { income_band: 'LOW_INCOME' });
+  assert.match(income.row, /소득 취약.*저소득 구간.*25 \/ 25점/);
+  assert.match(income.detail, /항목 점수 100점.*가중치 25%.*산정 자료.*2026-12-07/);
+  const age = riskRow('AGE_HOUSEHOLD', { birth_date: '1948-12-07', household_type: 'SINGLE' });
+  assert.match(age.row, /만 78세 · 1인 가구/);
+  assert.doesNotMatch(age.row + age.detail, /1948|SINGLE/);
+  const contact = riskRow('CONTACT_GAP', { last_success_at: '2026-12-03T15:16:00Z' });
+  assert.match(contact.row, /2일 경과/);
+  assert.match(riskRow('CONTACT_GAP', { last_success_at: null }).row, /이력 없음/);
+  assert.doesNotMatch(riskRow('CONTACT_GAP', {}).row, /이력 없음/);
+});
+
+test('낙상 이력 없음, 빈 건강 항목과 기여도 0점은 유효하며 제한된 입력은 숨긴다', () => {
+  const values = { fall_history: false, health_flags: [], mobility: 'INDEPENDENT' };
+  const zero = { normalized_value: 0, contribution: 0, weight: 0.2, evidence_text: '확인된 입력으로 0.00점을 계산했습니다.' };
+  const health = riskRow('HEALTH_FALL', values, zero);
+  assert.match(health.row, /낙상 이력 없음.*독립 보행.*등록된 건강 항목 없음.*0 \/ 20점/);
+  const limited = riskRow('HEALTH_FALL', values, zero, { 'profile.fall_history': { status: 'RESTRICTED' } });
+  assert.doesNotMatch(limited.row + limited.detail, /낙상 이력 없음/);
+  assert.match(limited.row, /독립 보행/);
+  const hidden = riskRow('INCOME', { income_band: 'LOW_INCOME' }, {}, { profile: { status: 'RESTRICTED' } });
+  assert.doesNotMatch(hidden.row + hidden.detail, /저소득|LOW_INCOME/);
+});
+
+test('환경·기상 근거와 원문 출처는 남기고 자동 계산 문장만 제거한다', () => {
+  const environment = riskRow('ENVIRONMENT', { nearest_distance_m: '175.5' }, {
+    evidence_text: '공표 지점은 중앙로입니다. 확인된 입력으로 32.5점을 계산했습니다.',
+    source_url: 'https://example.org/area', normalized_value: 32.5, weight: 0.15, contribution: 4.875
+  });
+  assert.match(environment.row, /직선거리 175.5m.*4.875 \/ 15점/);
+  assert.match(environment.detail, /공표 지점은 중앙로입니다.*https:\/\/example.org\/area/);
+  const weather = riskRow('WEATHER', {
+    weather_alerts: [{ kind: 'COLD', severity: 'WARNING' }], heating_vulnerable: true
+  });
+  assert.match(weather.row, /한파경보 · 난방 취약/);
+  assert.match(riskRow('WEATHER', { weather_alerts: [] }).row, /특보 없음/);
+  const fallback = riskRow('HEALTH_FALL', {}, { evidence_text: '보행 확인 필요. 확인된 입력으로 30점을 계산했습니다.' });
+  assert.match(fallback.row, /보행 확인 필요/);
+});
+
+test('자료가 부족한 항목은 누락 사유를 한 번만 표시하고 원자료를 추정하지 않는다', () => {
+  const missing = 'mobility: 이동 상태를 다시 확인해 주세요.';
+  const { row, detail } = riskRow('HEALTH_FALL', {}, {
+    input_status: 'UNCONFIRMED', normalized_value: null, contribution: null,
+    evidence_text: missing, missing_reason: missing,
+    raw_input: { values: { mobility: 'WALKING_AID' }, statuses: { mobility: 'UNCONFIRMED' } }
+  });
+  assert.match(row, /이동 상태를 다시 확인해 주세요.*미산정/);
+  assert.doesNotMatch(row + detail, /보행기구|mobility|0점/);
+  assert.doesNotMatch(detail, /다시 확인해 주세요/);
+  assert.match(riskRow('INCOME', {}).row, /산정 사유 미제공/);
 });
 
 test('권한 제한과 결측은 제공된 원문을 숨기며 0과 거짓은 유효하다', () => {

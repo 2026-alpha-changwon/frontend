@@ -1,24 +1,13 @@
 import { useState } from 'react';
 import { ChevronDown, RefreshCw } from 'lucide-react';
-import { clientPath, localTime } from './model';
+import { clientPath, stamp, type Client } from './model';
+import { factorEvidence, type RiskFactor } from './riskEvidence';
 import { useData } from './serverShared';
 import { request } from './workspace';
 import { useAction } from './useAction';
 
-interface RiskFactor {
-  factor_code: string;
-  input_status: string;
-  weight: number;
-  contribution: number | null;
-  normalized_value: number | null;
-  evidence_text: string;
-  missing_reason: string | null;
-  source_label: string;
-  source_url: string | null;
-  reference_at: string | null;
-}
-
 interface RiskSnapshot {
+  as_of_at: string;
   score: number | null;
   grade: string | null;
   stale: boolean;
@@ -59,18 +48,33 @@ export function factorWidth(value: number | null) {
   return Math.min(100, Math.max(0, value)) + '%';
 }
 
-function FactorEvidence({ factor }: { factor: RiskFactor }) {
+interface FactorProps {
+  factor: RiskFactor;
+  asOf: string;
+  fields?: Client['field_info'];
+}
+
+function FactorEvidence({ factor, asOf, fields }: FactorProps) {
   const width = factorWidth(factor.normalized_value);
   const source = factor.source_url;
+  const { reason, detail } = factorEvidence(factor, asOf, fields);
+  const maximum = Number.isFinite(factor.weight) ? Number((factor.weight * 100).toFixed(6)) : null;
+  const status = factor.input_status === 'KNOWN' ? '' : riskLabels[factor.input_status];
+  const calculation = [
+    width !== null && '항목 점수 ' + factor.normalized_value + '점',
+    maximum !== null && '가중치 ' + maximum + '%'
+  ].filter(Boolean).join(' × ');
 
   return (
     <details className="risk-factor">
       <summary>
-        <span>
-          <b>{riskLabels[factor.factor_code] ?? factor.factor_code}</b>
-          <small>{riskLabels[factor.input_status] ?? factor.input_status}</small>
-        </span>
-        <strong>{factor.contribution === null ? '미산정' : factor.contribution + '점'}</strong>
+        <b>{riskLabels[factor.factor_code] ?? factor.factor_code}</b>
+        <span className="factor-reason">{reason || status || '산정 사유 미제공'}</span>
+        <strong className="factor-points">
+          {factor.contribution == null
+            ? '미산정'
+            : <>{factor.contribution}{maximum == null ? '점' : <small> / {maximum}점</small>}</>}
+        </strong>
         <ChevronDown size={15} aria-hidden="true" />
       </summary>
       <div className="factor-evidence">
@@ -79,26 +83,36 @@ function FactorEvidence({ factor }: { factor: RiskFactor }) {
             <div className="bar-fill" style={{ width }} />
           </div>
         )}
-        <p>{factor.evidence_text} {factor.missing_reason}</p>
-        <p>정규화 값 {factor.normalized_value ?? '미산정'} · 가중치 {factor.weight}</p>
-        <p>
-          {source && /^https?:\/\//i.test(source)
-            ? <a href={source} target="_blank" rel="noreferrer">{factor.source_label}</a>
-            : factor.source_label} {factor.reference_at && localTime(new Date(factor.reference_at)).slice(0, 10)}
-        </p>
+        {detail && <p>{detail}</p>}
+        <p>{[status, calculation].filter(Boolean).join(' · ')}</p>
+        {factor.source_label && (
+          <p className="factor-source">
+            {source && /^https?:\/\//i.test(source)
+              ? <a href={source} target="_blank" rel="noreferrer">{factor.source_label}</a>
+              : factor.source_label}
+            {factor.reference_at && ' · ' + stamp(factor.reference_at).slice(0, 10) + ' 기준'}
+          </p>
+        )}
       </div>
     </details>
   );
 }
 
-function RiskReading({ snapshot }: { snapshot: RiskSnapshot | null }) {
+interface ReadingProps {
+  snapshot: RiskSnapshot | null;
+  fields?: Client['field_info'];
+}
+
+export function RiskReading({ snapshot, fields }: ReadingProps) {
+  if (snapshot?.stale) return <p className="profile-empty">현재 유효한 위험점수가 없습니다.</p>;
+
   const grade = snapshot?.grade ?? '';
   const name = gradeNames[grade];
 
   return (
     <div className="risk-layout">
       <div className="risk-reading">
-        <div className="risk-caption">위험점수 {snapshot?.stale && <span>이전 계산 결과</span>}</div>
+        <div className="risk-caption">위험점수</div>
         {snapshot
           ? (
             <>
@@ -109,7 +123,7 @@ function RiskReading({ snapshot }: { snapshot: RiskSnapshot | null }) {
                 <span className={'badge ' + (name ? grade.toLowerCase() : 'unknown')}>{name ? '위험도 ' + name : grade || '등급 미산정'}</span>
               </div>
               <div className="risk-stamp">
-                <time>{localTime(new Date(snapshot.calculated_at)).replace('T', ' ')} 계산</time>
+                <time>{stamp(snapshot.calculated_at)} 계산</time>
                 <span>적용 모델 {snapshot.model_version}</span>
               </div>
             </>
@@ -118,17 +132,28 @@ function RiskReading({ snapshot }: { snapshot: RiskSnapshot | null }) {
       </div>
       {snapshot && (
         <div>
-          <h3 className="factor-heading">항목별 기여도</h3>
-          <div className="factor-grid">
-            {snapshot.factors.map(factor => <FactorEvidence key={factor.factor_code} factor={factor} />)}
-          </div>
+          <h3 className="factor-heading">항목별 기여도 <small>반영 점수 / 배점</small></h3>
+          {snapshot.factors.map(factor => (
+            <FactorEvidence
+              key={factor.factor_code}
+              factor={factor}
+              asOf={snapshot.as_of_at}
+              fields={fields}
+            />
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-export function RiskPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
+interface RiskPanelProps {
+  id: string;
+  fields?: Client['field_info'];
+  onSaved: () => void;
+}
+
+export function RiskPanel({ id, fields, onSaved }: RiskPanelProps) {
   const path = clientPath(id) + '/risk';
   const [revision, refresh] = useState(0);
   const { value: risk, error: loadError } = useData<RiskDetail>(path, revision);
@@ -141,19 +166,21 @@ export function RiskPanel({ id, onSaved }: { id: string; onSaved: () => void }) 
   return (
     <section className="profile-card profile-risk">
       <header className="profile-card-head">
-        <h2>위험점수와 추천 근거</h2>
+        <h2>위험점수와 산정 근거</h2>
         <button className="btn soft" disabled={busy} onClick={calculate}>
           <RefreshCw size={15} aria-hidden="true" />
           {busy ? '계산 중…' : '위험점수 다시 계산'}
         </button>
       </header>
       {error && <p role="alert">{error}</p>}
-      {risk && <RiskReading snapshot={risk.snapshot} />}
+      {risk && <RiskReading snapshot={risk.snapshot} fields={fields} />}
       {!risk && !loadError && <p role="status">위험점수를 불러오는 중입니다…</p>}
       <footer className="risk-footer">
         {risk && (
           <span>
-            {riskLabels[risk.calculation_status] ?? risk.calculation_status} · 현재 모델 {risk.current_model_version ?? '미게시'} {risk.calculation_error_code}
+            {!(risk.snapshot?.stale && risk.calculation_status === 'COMPLETE') &&
+              (riskLabels[risk.calculation_status] ?? risk.calculation_status) + ' · '}
+            현재 모델 {risk.current_model_version ?? '미게시'} {risk.calculation_error_code}
           </span>
         )}
         <button className="btn text" onClick={() => refresh(n => n + 1)}>결과 다시 조회</button>
