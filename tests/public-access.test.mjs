@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crossingCounts, facilityCoverage, publicFacilities, publicWalkLink, seniorDistrict } from '../src/publicAccess.ts';
+import {
+  crossingCounts, facilityCoverage, publicFacilities, publicWalkLink, seniorDistrict, naverPlaceLink
+} from '../src/publicAccess.ts';
 
 test('published district figures keep their year and denominator; partial coverage does not become zero', () => {
   const { households, assistance } = seniorDistrict;
@@ -16,18 +18,28 @@ test('published district figures keep their year and denominator; partial covera
 test('public pedestrian links use distinct selected stops; unknown and cross-facility IDs are rejected', () => {
   for (const site of publicFacilities('')) {
     assert.equal(new Set(site.stops.map(s => s.id)).size, 3);
-    assert.deepEqual(site.stops.map(s => s.metres), site.stops.map(s => s.metres).sort((a, b) => a-b));
-    const urls = site.stops.map(stop => new URL(publicWalkLink(site.id, stop.id)));
+    assert.deepEqual(site.stops.map(s => s.metres), site.stops.map(s => s.metres).sort((a, b) => a - b));
+    const urls = site.stops.map(stop => new URL(publicWalkLink({ ...site, verified: true }, stop.id)));
     assert.equal(new Set(urls.map(u => u.href)).size, 3);
     urls.forEach((u, i) => {
-      assert.equal(u.origin, 'https://map.kakao.com');
-      const [, link, by, walk, origin, destination] = u.pathname.split('/');
-      assert.deepEqual([link, by, walk], ['link', 'by', 'walk']);
-      assert.deepEqual(origin.split(',').slice(1).map(Number), [site.stops[i].lat, site.stops[i].lng]);
-      assert.deepEqual(destination.split(',').slice(1).map(Number), [site.lat, site.lng]);
+      assert.equal(u.origin, 'https://map.naver.com');
+      const [, p, directions, origin, destination, via, method] = u.pathname.split('/');
+      assert.deepEqual([p, directions, via, method], ['p', 'directions', '-', 'walk']);
+      for (const [raw, point] of [[origin, site.stops[i]], [destination, site]]) {
+        const [x, y] = raw.split(',').map(Number);
+        const lng = x / 6378137 * 180 / Math.PI;
+        const lat = Math.atan(Math.sinh(y / 6378137)) * 180 / Math.PI;
+        assert.ok(Math.abs(lng - point.lng) < 1e-7);
+        assert.ok(Math.abs(lat - point.lat) < 1e-7);
+      }
     });
   }
   const [first, second] = publicFacilities('');
-  assert.equal(publicWalkLink(first.id, second.stops[0].id), null);
-  assert.equal(publicWalkLink('CW-002', first.stops[0].id), null);
+  assert.equal(publicWalkLink({ ...first, verified: true }, second.stops[0].id), null);
+  assert.equal(publicWalkLink(first, first.stops[0].id), null);
+  assert.equal(naverPlaceLink(first), null);
+  assert.equal(naverPlaceLink({ ...first, verified: true, lng: 0 }), null);
+  const destination = new URL(naverPlaceLink({ ...first, verified: true }));
+  assert.equal(destination.origin, 'https://map.naver.com');
+  assert.equal(decodeURIComponent(destination.pathname), '/p/search/' + first.address);
 });

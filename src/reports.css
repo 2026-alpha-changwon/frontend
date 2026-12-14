@@ -1,0 +1,146 @@
+.report-period { container-type: inline-size }
+.report-period .panel-head { align-items: center; gap: var(--section-gap) }
+.report-period .actions {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: end;
+  gap: var(--form-gap);
+  max-width: 100%;
+}
+.report-period .field {
+  display: grid;
+  grid-template-columns: auto 13rem;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+.report-period .field :is(input, select) { min-width: 0; margin: 0 }
+.report-period .btn { white-space: nowrap }
+.report-period .panel-body > .connection-state { margin: 0 }
+
+.report-source, .report-month, .report-metrics, .report-details { font-variant-numeric: tabular-nums }
+.report-source { color: var(--muted); margin-bottom: var(--section-gap) }
+.report-scope, .report-source p, .report-month {
+  display: flex;
+  gap: var(--space-2xs) var(--section-gap);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.report-scope { color: var(--accent-dark); font-size: var(--text-body); margin-bottom: var(--space-xs) }
+.report-month { row-gap: var(--space-xs) }
+.report-month > strong { padding: var(--space-2xs) var(--space-sm); color: var(--accent-dark); background: var(--accent-soft); border-radius: var(--control-radius) }
+.report-stamp, .report-scope strong:first-child, .report-month > strong, .report-month > span { white-space: nowrap }
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--form-gap);
+}
+.report-metrics > div {
+  padding: var(--space-md) var(--space-sm);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.report-metrics dt { font-weight: 600; color: var(--ink-soft) }
+.report-metrics strong {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.4;
+  margin-block: var(--space-2xs);
+  color: var(--accent-dark);
+  white-space: nowrap;
+}
+.report-metrics small { color: var(--muted); font-size: var(--text-body); font-weight: 400; margin-left: var(--space-2xs) }
+.report-metrics p { font-size: var(--text-sm); color: var(--muted); text-wrap: balance }
+.columns.report-details {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  gap: var(--layout-gap);
+}
+.report-details > .panel { margin: 0 }
+.report-details .panel-head { align-items: center; gap: var(--space-xs) }
+.report-details .indicator-title { font-size: var(--text-body); margin: var(--section-gap) 0 0; color: var(--accent-dark) }
+.report-details .progress-row { align-items: baseline; gap: var(--space-2xs) var(--form-gap) }
+.report-details .progress-row strong { margin-inline-start: auto; max-width: 100% }
+.report-details .panel-body > .progress-row:first-child { padding-top: 0 }
+.report-details .panel-body > .progress-row:last-child { border: none; padding-bottom: 0 }
+.report-details .tiny { margin-top: var(--space-xs) }
+.report-details .report-big { margin-bottom: var(--space-xs); line-height: 1.4; font-size: 1.75rem }
+.report-unavailable { font-size: 1.25rem; font-weight: 700; margin-bottom: var(--space-2xs); color: var(--ink-soft) }
+.report-draft {
+  display: block;
+  margin-bottom: var(--space-xs);
+  resize: vertical;
+  font-size: var(--text-body);
+  field-sizing: content;
+  min-height: 12rem;
+}
+@supports not (field-sizing: content) {
+  @media (max-width: 40rem) {
+    .report-draft { min-height: 22rem }
+  }
+}
+
+@container (max-width: 66rem) {
+  .report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .report-source p > span:first-child { width: 100% }
+}
+@container (max-width: 52rem) {
+  .report-period .field { grid-template-columns: minmax(0, 13rem) }
+}
+@container (max-width: 41rem) {
+  .report-period .actions { width: 100%; grid-auto-columns: minmax(0, 1fr) }
+  .report-period .field { grid-template-columns: minmax(0, 1fr) }
+  .report-month small { flex-basis: 100% }
+  .report-scope strong:first-child { width: 100% }
+}
+@container (max-width: 33rem) {
+  .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs) }
+  .report-metrics > div { padding: var(--space-sm) var(--space-xs) }
+  .report-metrics strong { font-size: 1.5rem }
+}
+@container (max-width: 27rem) {
+  .report-period .actions { grid-auto-flow: row }
+  .report-month > strong { justify-self: start }
+  .report-month { display: grid; grid-template-columns: auto 1fr }
+  .report-month :is(strong, small) { grid-column: 1 / -1 }
+}
+
+@media screen {
+  @container records (width > 48rem) {
+    .report-evidence table { table-layout: fixed }
+    .report-evidence td, .report-evidence td:last-child { min-width: 0; max-width: none; vertical-align: top }
+    .report-evidence th:first-child { width: 20% }
+    .report-evidence th:nth-child(2) { width: 14% }
+    .report-evidence th:nth-child(3) { width: 5rem }
+    .report-evidence th:nth-child(4) { width: 8.5rem }
+  }
+  @container records (width > 60rem) {
+    .report-evidence th:nth-child(4) { width: 12rem }
+  }
+}
+
+@media print {
+  .report-period, .report-evidence .responsive-records { container-type: normal }
+  .work-page[data-page="reports"] {
+    --section-gap: 8pt;
+    --form-gap: 6pt;
+    --panel-pad: 8pt;
+    --text-sm: 8.5pt;
+    --text-body: 9.5pt;
+    --text-title: 11pt;
+    display: block;
+    font-size: var(--text-body);
+  }
+  .work-page[data-page="reports"] > * + * { margin-top: var(--section-gap) }
+  .work-page[data-page="reports"] .panel-head { padding-block: 6pt; break-after: avoid }
+  .report-source { padding: 4pt 6pt }
+  .report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6pt }
+  .report-metrics > div { padding: 0; background: none; break-inside: avoid }
+  .report-metrics strong { font-size: 13pt; margin: 0 }
+  .columns.report-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8pt }
+  .report-details .report-big, .report-unavailable { font-size: 12pt }
+  .report-details .progress-row { padding-block: 4pt; break-inside: avoid }
+  .report-evidence th { white-space: normal }
+  .report-evidence th:nth-child(2) { width: 12% }
+  .report-evidence th:nth-child(3) { width: 8% }
+  .report-evidence th:nth-child(4) { width: 19% }
+}

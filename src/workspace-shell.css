@@ -1,0 +1,168 @@
+.shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100dvh }
+.main { grid-column: 2; min-width: 0 }
+.skip { position: fixed; top: -6rem; left: 12px; z-index: 150; background: var(--paper); padding: var(--space-sm) }
+.skip:focus { top: 8px }
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail);
+  padding-inline: var(--space-sm);
+  background: var(--canvas);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.brand-row { display: flex; align-items: center; justify-content: space-between; padding-inline: var(--space-xs); min-height: 80px }
+.brand { display: inline-flex; gap: var(--space-sm); align-items: center }
+.brandmark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px 15px 15px 6px;
+  color: var(--paper);
+  background: var(--accent);
+}
+.nav-short { display: none }
+.brand strong { display: block; font-size: 1.5rem; line-height: 1.2; letter-spacing: -.045em }
+.brand-period { color: var(--accent) }
+.brand-name { white-space: nowrap }
+.brand small { display: block; margin-top: var(--space-2xs); font-weight: 600 }
+.nav { display: grid; gap: var(--space-lg); margin-top: var(--space-sm) }
+.nav p { margin: 0 var(--space-sm) var(--space-xs); font-size: var(--text-sm); color: var(--muted); font-weight: 600 }
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 48px;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--ink-soft);
+  font-weight: 600;
+  border-radius: var(--control-radius);
+}
+.nav a + a { margin-top: var(--space-2xs) }
+.nav a small { flex: none; margin-left: auto; background: var(--surface); padding-inline: var(--space-xs); border-radius: 6px; white-space: nowrap }
+.nav a:hover, .icon-button:hover, .close:hover, .rail-foot button:hover { background: var(--paper); color: var(--accent) }
+.nav a[aria-current] { color: var(--accent-dark); background: var(--accent-soft); font-weight: 700 }
+.nav a[aria-current] svg { color: var(--accent); stroke-width: 2.25 }
+.nav a[aria-current] small { color: var(--accent-dark); background: var(--paper) }
+.rail-foot { margin-top: auto; padding: 32px var(--space-2xs) max(var(--space-md), env(safe-area-inset-bottom)) }
+.team, .rail-foot button { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-xs); color: var(--muted); font-size: var(--text-sm) }
+.team { border-top: 1px solid var(--line); padding-top: 20px }
+.team small, .team strong { display: block }
+.team small { text-wrap: pretty }
+.team strong { color: var(--ink) }
+.rail-foot button { width: 100%; border-radius: var(--control-radius); min-height: var(--hit) }
+.rail-foot button svg { width: 20px }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 80px;
+  padding-inline: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
+}
+.crumb, .top-actions, .userbtn { display: flex; align-items: center; gap: var(--space-sm); font-size: .9375rem; white-space: nowrap }
+.top-actions, .userbtn { min-width: 0 }
+.crumb a { color: var(--ink); font-size: 1.375rem; font-weight: 800; letter-spacing: -.06em }
+.crumb > span { font-size: var(--text-sm) }
+.crumb > strong { border-left: 1px solid var(--button-edge); padding-left: var(--space-sm) }
+.userbtn strong { overflow: hidden; text-overflow: ellipsis; text-align: start; line-height: 1.35; max-width: 12rem }
+.userbtn .avatar { flex: none }
+.crumb, .userbtn strong span, .logout { color: var(--muted) }
+.userbtn strong span { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: .8125rem; margin-top: 2px }
+.crumb strong { color: var(--ink) }
+.demo-pill { font-size: var(--text-sm); color: var(--muted); padding-right: var(--space-md); border-right: 1px solid var(--button-edge); white-space: nowrap }
+.userbtn { min-height: var(--hit); gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); border-radius: var(--control-radius) }
+.userbtn:hover { background: var(--hover); color: var(--accent-dark) }
+.avatar { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--accent-dark); background: var(--accent-soft); font-weight: 700 }
+.content { max-width: var(--container); margin-inline: auto; padding: var(--space-md) var(--gutter) max(20px, env(safe-area-inset-bottom)) }
+.content:focus-visible { outline-offset: -3px }
+.context-line, .footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); color: var(--muted); font-size: var(--text-sm) }
+.context-line { margin-bottom: var(--space-md) }
+.context-line > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs) }
+.context-line b { font-weight: 600; white-space: nowrap }
+.context-line time { white-space: nowrap }
+.footer { border-top: 1px solid var(--line); padding-top: var(--space-md); margin-top: var(--space-lg); text-wrap: balance }
+.logout { display: inline-grid }
+.mobile-menu, .rail-close, .nav-scrim { display: none }
+
+@media (width > 60rem) {
+  .brand-row { justify-content: center; padding: 0 }
+  .sidebar .brand-name, .nav p, .nav-label:has(+ .nav-short), .rail-foot .team, .rail-foot button span { display: none }
+  .nav-short { display: inline }
+  .nav { gap: var(--space-sm); margin-top: var(--space-md) }
+  .nav > div + div::before {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 1px;
+    margin: 0 auto var(--space-sm);
+    background: var(--button-edge);
+  }
+  .nav a {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    min-height: 68px;
+    padding: var(--space-xs) 0;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    letter-spacing: -.035em;
+    color: var(--muted);
+    border-radius: 17px;
+  }
+  .nav a[aria-current] { background: var(--accent-soft) }
+  .nav a small {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    color: var(--accent-dark);
+    background: var(--paper);
+    font-size: .75rem;
+    padding: 0 4px;
+    border-radius: 10px;
+    line-height: 1.4;
+    font-weight: 700;
+  }
+  .rail-foot button { justify-content: center; width: var(--hit); margin: auto; border-radius: 50% }
+}
+@media (min-width: 60.01rem) and (max-height: 40rem) {
+  .brand-row { min-height: 64px }
+  .nav { margin-top: 0 }
+  .nav a { gap: 2px; min-height: 56px; padding: 4px 0 }
+  .rail-foot { padding-block: 6px }
+}
+@media (max-width: 60rem) {
+  .shell { display: block }
+  .sidebar { display: none; width: min(300px, 94%); background: var(--paper); padding-top: env(safe-area-inset-top) }
+  .sidebar.open { display: flex }
+  .nav-scrim { position: fixed; display: block; inset: 0; background: var(--backdrop); z-index: 39 }
+  .mobile-menu, .rail-close { display: inline-grid }
+  .topbar { padding-inline: calc(var(--gutter) - var(--space-xs)); gap: var(--space-xs); min-height: 60px }
+  .crumb { margin-right: auto }
+  .top-actions { gap: var(--space-xs) }
+  .content { padding-top: var(--space-md) }
+}
+@media (min-width: 40.0625rem) and (max-width: 48rem) {
+  .crumb > span, .crumb > svg { display: none }
+}
+@media (max-width: 40rem) {
+  .topbar, .top-actions { gap: var(--space-2xs) }
+  .demo-pill span { display: none }
+  .crumb a { font-size: 1.1875rem }
+  .crumb > :not(a), .userbtn strong span, .logout { display: none }
+  .demo-pill { padding-right: var(--space-xs); font-size: .8125rem }
+  .userbtn { padding: var(--space-2xs); gap: var(--space-2xs) }
+  .userbtn strong { max-width: 6rem }
+  .userbtn .avatar { width: 30px; height: 30px }
+  .context-line { gap: var(--space-2xs); margin-bottom: var(--space-sm) }
+}
+@media (max-width: 25rem) {
+  .userbtn strong { display: none }
+  .brand-row { padding-inline: 0 }
+}

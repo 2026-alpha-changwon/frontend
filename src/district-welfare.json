@@ -1,0 +1,65 @@
+{
+  "householdYear": 2025,
+  "facilityYear": 2024,
+  "sha256": {
+    "성__연령_및_거처의_종류별_1인가구__시군구_20260919135908.csv": "9031eca774bbb2f6553249123ff70df85d396911a4667bba4a867c61b4a4be04",
+    "고령자_65세이상__가구_일반가구___시군구_20260919140137.csv": "6ab38189654ecdcc672819db700521dac8d360f89b1a8dda07672fea12eb2fa3",
+    "노인여가복지시설_20260919140348.csv": "14c18322653a7151a9122d9c04f15b3c832fa58464f1bd2201dfe5cfba559c50"
+  },
+  "rows": {
+    "창원시": {
+      "single65": 48964,
+      "single75": 19896,
+      "allOlder": 84087,
+      "households": 433649,
+      "centers": 8,
+      "halls": 1034,
+      "classes": 18
+    },
+    "의창구": {
+      "single65": 9286,
+      "single75": 3406,
+      "allOlder": 16290,
+      "households": 91125,
+      "centers": 1,
+      "halls": 251,
+      "classes": 5
+    },
+    "성산구": {
+      "single65": 6710,
+      "single75": 2315,
+      "allOlder": 12718,
+      "households": 103707,
+      "centers": 1,
+      "halls": 114,
+      "classes": 4
+    },
+    "마산합포구": {
+      "single65": 12704,
+      "single75": 5652,
+      "allOlder": 20910,
+      "households": 80362,
+      "centers": 2,
+      "halls": 298,
+      "classes": 5
+    },
+    "마산회원구": {
+      "single65": 11269,
+      "single75": 4645,
+      "allOlder": 18681,
+      "households": 77928,
+      "centers": 2,
+      "halls": 179,
+      "classes": 2
+    },
+    "진해구": {
+      "single65": 8995,
+      "single75": 3878,
+      "allOlder": 15488,
+      "households": 80527,
+      "centers": 2,
+      "halls": 192,
+      "classes": 2
+    }
+  }
+}

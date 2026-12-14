@@ -1,0 +1,26 @@
+.notice table { background: var(--paper) }
+.session-error { position: fixed; top: 10px; z-index: 90; padding: var(--space-sm); left: 25%; background: var(--paper); color: var(--red) }
+.progress-row strong { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.late { color: var(--red) }
+.report-source { font-size: var(--text-sm); line-height: 1.6; margin-bottom: var(--space-md) }
+.report-draft { width: 100%; line-height: 1.75 }
+.report-copy { white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere }
+.report-evidence td { white-space: normal; min-width: 95px; max-width: 240px; overflow-wrap: anywhere; line-height: 1.6 }
+.report-evidence td:last-child { min-width: 150px }
+.date-stack { font-variant-numeric: tabular-nums }
+.table-wrap .actions { flex-wrap: wrap }
+@media(max-width:650px) {
+  .report-big { font-size: 1.7rem }
+  .report-source { font-size: var(--text-sm) }
+}
+@media print {
+  .context-line,.footer,.no-print,.session-error { display: none!important }
+  .report-evidence,.report-evidence .table-wrap { overflow: visible; break-inside: auto }
+  .report-evidence table { table-layout: fixed; white-space: normal }
+  .report-evidence td,.report-evidence th,.report-evidence td:last-child { font-size: 8.5pt; padding: var(--space-2xs); min-width: 0; max-width: none; overflow-wrap: anywhere }
+  .report-evidence tr,.report-source,.metric-block { break-inside: avoid }
+  .report-evidence thead { display: table-header-group }
+  .report-copy { display: block!important }
+  .report-source { background: var(--paper); color: var(--ink); border: 1px solid var(--muted) }
+  .main,.content { max-width: 100%; width: 100% }
+}

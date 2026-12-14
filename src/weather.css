@@ -1,0 +1,50 @@
+.current-weather { color: var(--ink-soft) }
+.weather-heading, .weather-now {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.weather-heading { justify-content: space-between; min-height: var(--hit); margin-block: -6px 6px }
+.weather-heading h3 { color: var(--ink) }
+.current-weather .more-link { font-size: var(--text-sm); gap: 6px; padding-inline: 0; white-space: nowrap }
+.weather-now { color: var(--accent); font-weight: 600 }
+.weather-now strong { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: 2rem; color: var(--ink); line-height: 1.35; letter-spacing: -.03em; white-space: nowrap }
+.weather-now svg { color: var(--accent) }
+.weather-range { font-size: .9375rem; margin-top: var(--space-2xs) }
+.weather-range span, .current-weather time { white-space: nowrap }
+.weather-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  margin-block: var(--space-sm);
+  padding: var(--space-sm) var(--space-xs);
+  background: var(--surface);
+  border-radius: var(--control-radius);
+}
+.weather-values div { text-align: center }
+.weather-values dt { font-size: var(--text-sm); color: var(--muted) }
+.weather-values dd { font-weight: 600; color: var(--ink); white-space: nowrap }
+.current-weather small { display: block; text-wrap: pretty }
+.current-weather small + small { margin-top: var(--space-2xs) }
+.current-weather small a { color: var(--accent); text-decoration: underline }
+.current-weather .load-state { padding: var(--space-md) 0 }
+.current-weather .connection-state { padding-block: var(--space-sm) }
+.current-weather + .weather-panel { border-top: 1px solid var(--line) }
+@container (min-width: 35rem) {
+  .current-weather:has(.weather-now) {
+    display: grid;
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 1.4fr);
+    column-gap: var(--space-md);
+    align-items: center;
+  }
+  .weather-heading { grid-column: 1 / -1 }
+  .weather-values { grid-area: 2 / 2 / 4; margin-block: 0; align-self: stretch; align-items: center }
+  .current-weather > small { grid-column: 1; font-size: .8125rem }
+  .current-weather > small:first-of-type { margin-top: var(--space-md) }
+  .current-weather > .more-link { grid-area: 4 / 2 / 6; justify-self: end; margin-top: var(--space-sm) }
+}
+@container (max-width: 16rem) {
+  .weather-values { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-sm) }
+  .weather-values div { display: flex; align-items: baseline; justify-content: space-between }
+}

@@ -1,0 +1,400 @@
+.dashboard {
+  container: home / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-gap);
+}
+.dashboard > .connection-state[role=alert] { margin: 0 }
+.care-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-md) clamp(24px, 4cqi, 64px);
+  padding-block: var(--space-xs) var(--space-md);
+}
+.care-hero h1 {
+  color: var(--muted);
+  font-size: clamp(1.5rem, 2.2cqi, 2rem);
+  letter-spacing: -.045em;
+  line-height: 1.3;
+  font-weight: 400;
+}
+.care-hero h1 strong {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(1.875rem, 2.8cqi, 2.5rem);
+  letter-spacing: -.05em;
+  font-weight: 600;
+}
+.care-hero .range { border-color: var(--button-edge); gap: 10px; padding-inline: 16px }
+.care-hero .range svg { color: var(--accent) }
+.weekly-overview { display: flex; gap: clamp(24px, 4.2cqi, 72px) }
+.weekly-overview button { display: grid; text-align: left; gap: var(--space-2xs); white-space: nowrap }
+.weekly-overview button span { color: var(--muted); font-size: var(--text-sm) }
+.weekly-overview button strong { font-size: clamp(1.625rem, 2.2cqi, 2rem); line-height: 1.25; font-weight: 600; letter-spacing: -.04em }
+.weekly-overview button:hover :is(span, strong) { color: var(--accent) }
+.weekly-overview small, .overview-item strong small, .risk-chart strong small {
+  margin-left: var(--space-2xs);
+  font-weight: 400;
+  font-size: .9375rem;
+  color: var(--ink-soft);
+  letter-spacing: 0;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(17rem, 25%) minmax(0, 1fr);
+  grid-template-areas: "agenda cards" "agenda priorities";
+  grid-template-rows: auto 1fr;
+  gap: var(--layout-gap);
+}
+.agenda, .priority-section, .home-aside > section {
+  min-width: 0;
+  background: var(--paper);
+  border-radius: var(--radius);
+}
+.dashboard h2, .dashboard .weather-heading h3 { font-size: var(--text-title); font-weight: 650; letter-spacing: -.04em }
+
+/* 주간 일정 */
+.agenda {
+  grid-area: agenda;
+  display: flex;
+  flex-direction: column;
+  padding: var(--panel-pad) var(--panel-pad) var(--space-sm);
+  container: agenda / inline-size;
+}
+.agenda-head, .agenda-person, .agenda-detail, .agenda-row, .priority-footer, .priority-footer span {
+  display: flex;
+  align-items: center;
+}
+.agenda-head, .agenda-detail, .agenda-row { justify-content: space-between; gap: var(--space-xs) }
+.agenda-head p { font-size: var(--text-sm); color: var(--muted); margin-top: 2px }
+.agenda-calendar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+.agenda-calendar:hover { background: var(--mint) }
+.agenda-focus {
+  text-align: start;
+  padding: var(--space-md);
+  margin: 20px 0 var(--space-sm);
+  background: var(--surface);
+  border-radius: 16px;
+}
+.agenda-person { gap: var(--space-sm) }
+.agenda-person strong { font-size: 1.125rem; letter-spacing: -.03em }
+.agenda-person small, .agenda-row small, .agenda-detail small { display: block }
+.agenda-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--accent-dark);
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.agenda-detail { margin-top: var(--space-md); flex-wrap: wrap }
+.agenda-detail > span:last-child, .agenda-row > span:last-child { text-align: right }
+.agenda-detail time, .agenda-row time { white-space: nowrap; font-variant-numeric: tabular-nums }
+.agenda-detail b, .agenda-row b { font-weight: 600; color: var(--accent) }
+.agenda-row {
+  width: 100%;
+  min-height: 68px;
+  padding: var(--space-sm) var(--space-2xs);
+  text-align: left;
+  line-height: 1.5;
+}
+.agenda-row + .agenda-row { border-top: 1px solid var(--line) }
+.agenda-row > span:last-child { flex: none; color: var(--muted); font-size: var(--text-sm) }
+.agenda-row > span:last-child > * { display: block }
+.agenda-focus:hover, .agenda-row:hover { background: var(--hover) }
+.agenda-empty {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-sm);
+  margin: var(--space-md) 0;
+  min-height: 142px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.agenda .record-action { width: 100%; margin-bottom: var(--space-sm) }
+.agenda .agenda-all { margin-top: auto; border-top: 1px solid var(--line); padding-top: var(--space-sm) }
+
+/* 안부 확인 및 조치가 필요한 대상자 */
+.overview-row {
+  grid-area: cards;
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) repeat(2, minmax(0, 1fr));
+  gap: var(--layout-gap);
+}
+.overview-item {
+  --corner: 52px;
+  --cut: 16px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  min-width: 0;
+  min-height: clamp(164px, 14.5cqi, 196px);
+  padding: clamp(18px, 1.8cqi, 26px);
+  gap: var(--space-sm);
+  text-align: left;
+  border-radius: var(--radius);
+  line-height: 1.4;
+}
+.overview-item.pending { background: var(--mint) }
+.overview-item:not(.pending) { container-type: inline-size }
+.overview-item.benefits { background: var(--sage) }
+.overview-item.urgent { background: var(--peach) }
+.metric-label { color: var(--ink-soft); font-weight: 600; letter-spacing: -.03em }
+.overview-item > strong {
+  font-size: clamp(1.375rem, 24cqi, 3rem);
+  line-height: 1.05;
+  letter-spacing: -.05em;
+  font-weight: 500;
+  margin-top: auto;
+  max-width: calc(100% - var(--corner) + 10px);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.overview-item > strong small { font-size: .9375rem }
+.check-message { font-size: clamp(1.0625rem, 1.55cqi, 1.375rem); font-weight: 500; line-height: 1.4; text-wrap: balance; letter-spacing: -.035em }
+.check-message strong { font-weight: 700; white-space: nowrap; color: var(--accent-dark) }
+.check-progress { margin-top: auto; width: min(100% - var(--corner), 14rem); display: grid; gap: var(--space-xs) }
+.check-progress progress { appearance: none; display: block; width: 100%; height: 6px; border: 0; border-radius: 9px; background: #ffffffb0; overflow: hidden }
+.check-progress progress::-webkit-progress-bar { background: transparent }
+.check-progress progress::-webkit-progress-value { border-radius: 9px; background: var(--accent) }
+.check-progress progress::-moz-progress-bar { border-radius: 9px; background: var(--accent) }
+.check-progress small { color: var(--ink-soft); font-size: .875rem; line-height: 1.35 }
+.metric-corner {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  display: grid;
+  place-content: end;
+  width: var(--corner);
+  height: var(--corner);
+  border-top-left-radius: 50%;
+  background: var(--canvas);
+}
+.metric-corner::before, .metric-corner::after {
+  content: '';
+  position: absolute;
+  width: var(--cut);
+  height: var(--cut);
+  border-bottom-right-radius: var(--cut);
+  box-shadow: 5px 5px 0 4px var(--canvas);
+}
+.metric-corner::before { right: 100%; bottom: 0 }
+.metric-corner::after { bottom: 100%; right: 0 }
+.metric-corner svg {
+  width: calc(var(--corner) - 8px);
+  height: calc(var(--corner) - 8px);
+  padding: 11px;
+  color: var(--paper);
+  border-radius: 50%;
+  background: #183e36;
+  stroke-width: 1.8;
+  transition: background .16s, transform .16s;
+}
+.overview-item:hover .metric-corner svg { background: var(--accent); transform: scale(1.06) }
+.overview-item:focus-visible { outline-offset: 3px }
+
+/* 추천 대상자 */
+.priority-section { grid-area: priorities; container: priorities / inline-size; display: flex; flex-direction: column }
+.priority-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: 18px var(--panel-pad) var(--space-md);
+}
+.channel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  gap: var(--space-2xs);
+  background: var(--surface);
+  border-radius: 14px;
+}
+.channel-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--space-sm);
+  min-height: 40px;
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: .9375rem;
+  white-space: nowrap;
+}
+.channel-tabs button span { font-size: var(--text-sm) }
+.channel-tabs button:hover { color: var(--accent-dark); background: var(--hover) }
+.channel-tabs button[aria-pressed=true] { background: var(--paper); color: var(--accent-dark); font-weight: 700; box-shadow: 0 1px 5px #193a3221 }
+.care-list { flex: 1; margin: 0 var(--panel-pad) }
+.care-list-head, .care-list-row {
+  display: grid;
+  grid-template-columns: 2.625rem minmax(7rem, 1fr) 6rem minmax(0, 2.6fr);
+  column-gap: var(--space-md);
+  align-items: center;
+  text-align: left;
+}
+.care-list-head { padding: var(--space-2xs) var(--space-xs) var(--space-sm); color: var(--muted); font-size: var(--text-sm) }
+.care-list-row {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: var(--space-sm) var(--space-xs);
+  line-height: 1.45;
+}
+.care-list-row:hover { background: var(--hover) }
+.priority-rank { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 500 }
+.client-name strong, .client-name small { display: block }
+.client-name small span { white-space: nowrap }
+.care-reason { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-xs); color: var(--ink-soft); text-wrap: pretty }
+.care-reason > span:last-child { flex: 1 1 13rem; min-width: 0 }
+.priority-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px var(--space-sm);
+  margin: var(--space-xs) var(--panel-pad) 0;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.priority-footer span { gap: var(--space-2xs) }
+.priority-footer time { text-wrap: balance }
+.home-aside { display: grid; gap: var(--layout-gap); grid-template-columns: minmax(0,1fr) minmax(0,1.35fr) }
+.home-aside > section { padding: var(--panel-pad); container-type: inline-size }
+.risk-distribution { display: grid; grid-template-columns: minmax(0,1fr) minmax(8.5rem,1.12fr); gap: var(--space-lg); align-items: center; margin-top: var(--space-lg) }
+.risk-chart { display: grid; place-items: center; width: min(100%, 156px); justify-self: center; color: var(--muted); text-align: center; font-size: var(--text-sm) }
+.risk-chart > * { grid-area: 1/1 }
+.risk-chart strong { display: block; font-size: clamp(1.25rem, 7.5cqi, 1.5rem); color: var(--ink); line-height: 1.3; white-space: nowrap }
+.risk-chart svg { width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 12; stroke: var(--surface); pointer-events: none }
+.risk-chart > div { position: relative; z-index: 1 }
+.risk-summary .high { --grade: var(--chart-high) }
+.risk-summary .medium { --grade: var(--chart-medium) }
+.risk-summary .low { --grade: var(--chart-low) }
+.risk-summary .unknown { --grade: var(--chart-unknown) }
+.risk-chart circle { stroke: var(--grade, var(--surface)) }
+.risk-summary dl { display: grid; gap: var(--space-xs) }
+.risk-summary dl div, .risk-summary dt { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm) }
+.risk-summary dl div { justify-content: space-between }
+.risk-summary dt { color: var(--ink-soft) }
+.risk-summary dd { font-size: .9375rem; font-weight: 600; white-space: nowrap }
+.risk-summary dt i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--grade) }
+.weather-panel { display: grid; gap: var(--space-sm); min-width: 0 }
+.weather-panel .field { margin: var(--space-sm) 0 0 }
+.climate { margin-block-start: var(--space-md); color: var(--ink-soft) }
+.climate h3, .climate-meta { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap }
+.climate h3 { color: var(--info) }
+.climate-issued h3 { color: var(--red) }
+.climate-meta { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--muted); justify-content: space-between }
+.climate p { font-size: .9375rem; margin-block: var(--space-xs) var(--space-sm) }
+.climate details, .weather-preview { border-top: 1px solid var(--line) }
+.climate summary, .weather-preview summary { font-weight: 600; font-size: var(--text-sm); color: var(--accent); padding-block: var(--space-sm) }
+.weather-preview .notice { margin-bottom: 0 }
+
+@container home (max-width: 63rem) {
+  .care-hero { column-gap: var(--space-lg) }
+  .weekly-overview { gap: var(--space-lg) }
+  .overview-item { --corner: 46px; padding: 16px }
+  .metric-corner svg { padding: 9px }
+}
+@container home (max-width: 58rem) {
+  .dashboard-grid { grid-template-areas: "cards cards" "agenda priorities"; grid-template-columns: minmax(16rem, 32%) minmax(0, 1fr) }
+  .care-hero { grid-template-columns: minmax(0, 1fr) auto }
+  .weekly-overview { grid-row: 2; grid-column: 1 / -1; gap: 8cqi }
+  .care-hero .range { grid-area: 1 / 2 }
+  .care-hero h1 strong { display: inline; margin-left: .25em; font-size: inherit }
+  .home-aside { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container home (max-width: 49rem) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cards" "agenda" "priorities"; grid-template-rows: auto }
+  .home-aside { grid-template-columns: minmax(0, 1fr) }
+  .agenda { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-lg); align-content: start }
+  .agenda-head, .agenda-all { grid-column: 1 / -1 }
+  .agenda-focus, .agenda-empty { grid-column: 1; grid-row: 2 / 5; margin-block: var(--space-sm) }
+  .agenda .record-action { grid-column: 1; grid-row: 5; align-self: end }
+  .agenda-row { grid-column: 2 }
+  .agenda:not(:has(.agenda-row)) { display: flex }
+  .agenda:not(:has(.agenda-row)) .agenda-focus { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md) }
+  .agenda:not(:has(.agenda-row)) .agenda-detail { margin: 0; gap: var(--space-lg) }
+}
+@container home (max-width: 40rem) {
+  .overview-row { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .overview-item { --corner: 44px; min-height: 116px }
+  .overview-item.pending { grid-column: 1 / -1; min-height: 134px }
+  .check-message { padding-right: 28px }
+  .overview-item > strong { font-size: 1.875rem }
+  .care-hero { gap: var(--space-sm); padding-block: 0 var(--space-xs) }
+  .care-hero .range { padding-inline: var(--space-xs); gap: 6px }
+  .care-hero h1 { font-size: 1.25rem }
+  .care-hero h1 strong { display: block; margin-left: 0; font-size: 1.5rem }
+  .weekly-overview { gap: var(--space-xs); justify-content: space-between }
+  .weekly-overview button strong { font-size: 1.5rem }
+  .agenda { display: flex }
+  .agenda:not(:has(.agenda-row)) .agenda-focus { display: block }
+  .agenda:not(:has(.agenda-row)) .agenda-detail { margin-top: var(--space-md); gap: var(--space-xs) }
+  .agenda-row { min-height: 60px; padding-block: var(--space-xs) }
+}
+@container home (max-width: 26rem) {
+  .overview-item { padding: 14px }
+  .metric-label { font-size: .9375rem }
+  .overview-item > strong { font-size: 1.625rem }
+  .overview-item > strong small { font-size: var(--text-sm); margin-left: 2px }
+  .weekly-overview button { gap: 0 }
+  .care-hero .range { font-size: .875rem }
+}
+@container home (max-width: 21rem) {
+  .care-hero { grid-template-columns: minmax(0, 1fr) }
+  .care-hero h1 strong { display: inline; margin-left: .25em; font-size: inherit }
+  .care-hero .range { grid-area: auto; justify-self: start }
+  .overview-item { --corner: 38px; --cut: 12px; padding: var(--space-sm) }
+  .metric-corner svg { padding: 6px }
+  .weekly-overview { gap: 4px }
+  .weekly-overview button span, .metric-label { font-size: .875rem }
+}
+@container priorities (max-width: 40rem) {
+  .priority-heading { padding-top: var(--space-md); padding-bottom: var(--space-xs) }
+  .channel-tabs { width: 100% }
+  .channel-tabs button { flex: 1 1 auto; min-height: var(--hit); padding-inline: var(--space-2xs); gap: var(--space-2xs) }
+  .care-list-head { display: none }
+  .care-list-row { grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: var(--space-xs); padding: var(--space-md) 0 }
+  .care-list-row:first-of-type { border-top: 0 }
+  .client-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-xs) }
+  .care-reason { grid-column: 2 / -1 }
+}
+@container priorities (max-width: 23rem) {
+  .channel-tabs { gap: 0 }
+  .channel-tabs button { font-size: .875rem }
+  .channel-tabs button svg { display: none }
+  .care-reason { grid-column: 1 / -1 }
+}
+@container agenda (max-width: 14.5rem) {
+  .agenda-focus { padding-inline: var(--space-sm) }
+  .agenda-detail { font-size: .9375rem }
+  .agenda h2 { font-size: 1.0625rem }
+}
+@container (max-width: 16rem) {
+  .risk-distribution { display: flex; flex-direction: column }
+  .risk-summary dl { width: 100% }
+  .risk-chart { width: 120px }
+}
