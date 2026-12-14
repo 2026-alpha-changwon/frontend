@@ -1,23 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError, expiredEvent, features, routes } from './integration';
-import { canLeave, Feedback, request, useData } from './serverShared';
-import { stamp, type Worker } from './model';
+import { ApiError, expiredEvent } from './integration';
+import { canLeave, Feedback, useData } from './serverShared';
+import { stamp } from './model';
+import { assignmentPath, endSession, readSession, startSession, type Session } from './sessionApi';
 
-export const roles = { WORKER: '담당자', ADMIN: '관리자', RECEIVER: '연계 처리자' };
+export type { Session } from './sessionApi';
+export const roles = { WORKER: '담당자', ADMIN: '관리자' };
 
-export interface Session {
-  user: Worker;
-  role: keyof typeof roles;
-  organization: Worker;
-  regions: Worker[];
-  scopes?: Worker[];
-  expires_at?: string;
-}
-
-export function pagesFor(role?: Session['role'], weekly = features.weekly) {
-  if (role === 'ADMIN') return ['assignments', 'regions', ...(weekly ? ['reports'] : [])];
-  if (role === 'RECEIVER') return ['referrals'];
-  if (role === 'WORKER' || role === undefined) return ['home', 'clients', 'plans', 'referrals', 'regions', 'reports'];
+export function pagesFor(role: Session['role'], canProcessReferrals = false) {
+  if (role === 'ADMIN') return canProcessReferrals ? ['assignments', 'referrals'] : ['assignments'];
+  if (role === 'WORKER') return ['home', 'clients', 'plans', 'referrals', 'regions', 'reports'];
   return [];
 }
 
@@ -44,7 +36,7 @@ function useSessionExpiry(session?: Session) {
   }, [session]);
 }
 
-export function SessionGate({ children }: { children: (session?: Session, logout?: () => void) => ReactNode }) {
+export function SessionGate({ children }: { children: (session: Session, logout: () => void) => ReactNode }) {
   const [session, setSession] = useState<Session>();
   const [status, setStatus] = useState<'loading' | 'login' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -52,9 +44,7 @@ export function SessionGate({ children }: { children: (session?: Session, logout
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!features.auth) return;
     const controller = new AbortController();
-    let disposed = false;
 
     function expire() {
       controller.abort();
@@ -68,14 +58,13 @@ export function SessionGate({ children }: { children: (session?: Session, logout
 
     async function load() {
       try {
-        const current = await request<Session>(routes.session, undefined, controller.signal);
+        const current = await readSession(controller.signal);
         if (controller.signal.aborted) return;
-        if (!current.user?.id || !Object.hasOwn(roles, current.role) || !current.organization || !Array.isArray(current.regions)) throw new Error('계정 권한과 소속 정보를 확인할 수 없습니다.');
         setSession(current);
         setStatus('ready');
         setError('');
       } catch (e) {
-        if (disposed) return;
+        if (controller.signal.aborted) return;
         if (e instanceof ApiError && e.status === 401) {
           setStatus('login');
           setError('');
@@ -91,14 +80,12 @@ export function SessionGate({ children }: { children: (session?: Session, logout
     });
 
     return () => {
-      disposed = true;
       controller.abort();
       window.removeEventListener(expiredEvent, expire);
     };
   }, [rev]);
 
   useSessionExpiry(session);
-  if (!features.auth) return children();
 
   function retry() {
     setStatus('loading');
@@ -114,8 +101,9 @@ export function SessionGate({ children }: { children: (session?: Session, logout
     setError('');
 
     try {
-      await request(routes.login, { username: data.get('username'), password: data.get('password') });
-      retry();
+      const current = await startSession(data);
+      setSession(current);
+      setStatus('ready');
     } catch (e) {
       setError(e instanceof Error ? e.message : '로그인 실패');
     } finally {
@@ -129,10 +117,10 @@ export function SessionGate({ children }: { children: (session?: Session, logout
     setError('');
 
     try {
-      await request(routes.logout, undefined, undefined, 'POST');
+      await endSession();
       setSession(undefined);
       setStatus('login');
-      history.replaceState(null, '', '#welcome');
+      history.replaceState(null, '', location.pathname + location.search);
     } catch (e) {
       setError(e instanceof Error ? e.message : '로그아웃 실패');
     } finally {
@@ -162,11 +150,11 @@ export function SessionGate({ children }: { children: (session?: Session, logout
               <form className="record-fields" onSubmit={login}>
                 <label className="field">
                   아이디
-                  <input required name="username" autoComplete="username" />
+                  <input required name="login_id" maxLength={128} autoComplete="username" />
                 </label>
                 <label className="field">
                   비밀번호
-                  <input required type="password" name="password" autoComplete="current-password" />
+                  <input required type="password" name="password" maxLength={256} autoComplete="current-password" />
                 </label>
                 {error && <p role="alert">{error}</p>}
                 <button className="btn primary" disabled={busy}>{busy ? '인증 중…' : '로그인'}</button>
@@ -180,21 +168,33 @@ export function SessionGate({ children }: { children: (session?: Session, logout
 }
 
 interface Assignment {
-  worker: Worker;
-  organization: Worker;
-  region: Worker;
-  assigned_count: number | null;
+  worker_id: string;
+  worker_name: string;
+  region_id: string;
+  region_name: string;
+  assigned_count: number;
 }
 
-export function Assignments({ revision, retry }: { revision: number; retry: () => void }) {
-  const { value, error } = useData<{ items: Assignment[]; queried_at: string }>(routes.assignments, revision);
+interface AssignmentData {
+  organization_name: string;
+  assigned_count: number;
+  queried_at: string;
+  items: Assignment[];
+}
+
+interface AssignmentsProps {
+  session?: Session;
+  revision: number;
+  retry: () => void;
+}
+
+export function Assignments({ session, revision, retry }: AssignmentsProps) {
   const [org, setOrg] = useState('');
   const [area, setArea] = useState('');
   const [name, setName] = useState('');
-  const organizations = new Map(value?.items.map(a => [a.organization.id, a.organization.name]));
-  const allowed = value?.items.filter(a => !org || a.organization.id === org);
-  const regions = new Map(allowed?.map(a => [a.region.id, a.region.name]));
-  const rows = allowed?.filter(a => (!area || a.region.id === area) && a.worker.name.includes(name.trim()));
+  const path = assignmentPath(session, org, area);
+  const { value, error } = useData<AssignmentData>(path, revision);
+  const rows = value?.items.filter(a => a.worker_name.includes(name.trim())) ?? [];
 
   return (
     <>
@@ -206,7 +206,7 @@ export function Assignments({ revision, retry }: { revision: number; retry: () =
       </div>
       <section className="panel assignment-panel">
         <div className="panel-head">
-          <h2>담당자 목록</h2>
+          <h2>담당자 목록 {value && <small>배정 대상자 {value.assigned_count}명</small>}</h2>
           {value && <small>조회 <time dateTime={value.queried_at}>{stamp(value.queried_at)}</time></small>}
         </div>
         <div className="toolbar assignment-filters">
@@ -219,11 +219,15 @@ export function Assignments({ revision, retry }: { revision: number; retry: () =
             }}
           >
             <option value="">전체 기관</option>
-            {[...organizations].map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+            {session && <option value={session.organization.id}>{session.organization.name}</option>}
           </select>
           <select aria-label="행정동" value={area} onChange={e => setArea(e.target.value)}>
             <option value="">전체 행정동</option>
-            {[...regions].map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+            {session?.regions.map(region => (
+              <option key={region.id} value={region.id}>
+                {[region.district_name, region.name].filter(Boolean).join(' ')}
+              </option>
+            ))}
           </select>
           <input
             className="input"
@@ -234,17 +238,17 @@ export function Assignments({ revision, retry }: { revision: number; retry: () =
             onChange={e => setName(e.target.value)}
           />
         </div>
-        {rows
+        {value
           ? (
             <div className="table-wrap responsive-records">
               <table className="assignment-table">
                 <thead><tr><th>기관</th><th>담당자</th><th>행정동</th><th>배정 인원</th></tr></thead>
                 <tbody>
                   {rows.map(a => (
-                    <tr key={[a.worker.id, a.organization.id, a.region.id].join('-')}>
-                      <td data-label="기관">{a.organization.name}</td>
-                      <td data-label="담당자">{a.worker.name}</td>
-                      <td data-label="행정동">{a.region.name}</td>
+                    <tr key={a.worker_id + ':' + a.region_id}>
+                      <td data-label="기관">{value.organization_name}</td>
+                      <td data-label="담당자">{a.worker_name}</td>
+                      <td data-label="행정동">{a.region_name}</td>
                       <td data-label="배정 인원">{a.assigned_count == null ? '미제공' : a.assigned_count + '명'}</td>
                     </tr>
                   ))}

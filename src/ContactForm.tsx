@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { answers } from './CaseEvidence';
-import { ContactConflict, type Choices, type ContactDraft } from './ContactConflict';
-import { features, routes } from './integration';
-import { channelLabels, clientPath, localTime, stamp, type Client } from './model';
-import { Feedback, SaveForm, useData } from './serverShared';
+import { ContactConflict, retainAnswers, type Choices, type ContactDraft } from './ContactConflict';
+import { channelLabels, clientPath, localTime, stamp } from './model';
+import { SaveForm, useData } from './serverShared';
 import { contactBody, type ContactSheet } from './workspace';
 
 export { retainAnswers } from './ContactConflict';
@@ -39,7 +38,10 @@ function Checklist({ sheet, choices, onAnswer }: ChecklistProps) {
 
         return (
           <div className="check-row" key={id}>
-            <label htmlFor={inputId}>{question.label} {question.is_required && <small>필수</small>}</label>
+            <label htmlFor={inputId}>
+              {question.label} {question.is_required && <small>필수</small>}
+              {question.question_code && <span className="score">{question.question_code}</span>}
+            </label>
             <select
               id={inputId}
               required={question.is_required}
@@ -47,7 +49,7 @@ function Checklist({ sheet, choices, onAnswer }: ChecklistProps) {
               value={choices[id] || ''}
               onChange={e => onAnswer(id, e.target.value)}
             >
-              <option value="">확인 결과 선택</option>
+              <option value="">{question.is_required ? '확인 결과 선택' : '응답 생략'}</option>
               {question.allowed_answers.map(code => <option key={code} value={code}>{answers[code] ?? code}</option>)}
             </select>
           </div>
@@ -57,23 +59,39 @@ function Checklist({ sheet, choices, onAnswer }: ChecklistProps) {
   );
 }
 
-function UnreachedChecklist({ sheet }: { sheet: ContactSheet }) {
-  const required = sheet.questions.filter(question => question.is_required);
-  if (!required.length) return null;
-  const needsChoice = required.filter(question => !question.allowed_answers.includes('UNCONFIRMED'));
+function UnreachedChecklist({ sheet, choices, onAnswer }: ChecklistProps) {
+  if (!sheet.questions.length) return null;
 
+  function field(question: ContactSheet['questions'][number]) {
+    const allowed = question.allowed_answers.filter(code => code !== 'NO_RISK');
+    const initial = question.is_required && allowed.includes('UNCONFIRMED') ? 'UNCONFIRMED' : '';
+    return (
+      <label className="field" key={question.question_id}>
+        {question.label} {question.is_required && ' (필수)'} {question.question_code}
+        <select
+          required={question.is_required}
+          name={'unreached-' + question.question_id}
+          value={choices[question.question_id] ?? initial}
+          onChange={event => onAnswer(question.question_id, event.target.value)}
+        >
+          <option value="">{question.is_required ? '확인 결과 선택' : '응답 생략'}</option>
+          {allowed.map(code => <option key={code} value={code}>{answers[code] ?? code}</option>)}
+        </select>
+      </label>
+    );
+  }
+
+  const optional = sheet.questions.filter(question => !question.is_required);
   return (
     <div className="notice">
-      <p>연락이 닿지 않아 확인할 수 없는 필수 항목은 ‘미확인’으로 기록합니다. 성공 시 선택한 답변은 전송하지 않습니다.</p>
-      {needsChoice.map(question => (
-        <label className="field" key={question.question_id}>
-          {question.label}
-          <select required name={'unreached-' + question.question_id} defaultValue="">
-            <option value="">서버가 허용한 응답 선택</option>
-            {question.allowed_answers.filter(code => code !== 'NO_RISK').map(code => <option key={code} value={code}>{answers[code] ?? code}</option>)}
-          </select>
-        </label>
-      ))}
+      <p>확인 완료 화면에서 선택한 답변은 전송하지 않습니다. 응답을 생략하면 미확인으로 기록되지 않습니다.</p>
+      {sheet.questions.filter(question => question.is_required).map(field)}
+      {optional.length > 0 && (
+        <details>
+          <summary>선택 문항 {optional.length}개</summary>
+          {optional.map(field)}
+        </details>
+      )}
     </div>
   );
 }
@@ -85,12 +103,16 @@ interface ContactFormProps extends ContactDraft {
 
 export function ContactForm({ client, sheet, plan, week, done }: ContactFormProps) {
   const [draft, setDraft] = useState<ContactDraft>({ client, sheet, plan });
-  const [choices, setChoices] = useState<Choices>({});
+  const [complete, setComplete] = useState<Choices>({});
+  const [unreached, setUnreached] = useState<Choices>({});
   const [result, setResult] = useState('SUCCESS');
   const [startedAt] = useState(() => localTime(new Date()));
   const [openBenefits, setOpenBenefits] = useState(false);
   const [occurredAt, setOccurredAt] = useState(startedAt);
   const success = result === 'SUCCESS';
+  const Questions = success ? Checklist : UnreachedChecklist;
+  const choices = success ? complete : unreached;
+  const setChoices = success ? setComplete : setUnreached;
   const defaultDate = client.next_check_date && client.next_check_date >= startedAt.slice(0, 10)
     ? client.next_check_date
     : '';
@@ -114,6 +136,8 @@ export function ContactForm({ client, sheet, plan, week, done }: ContactFormProp
         accept={(next, kept) => {
           setDraft(next);
           setChoices(kept);
+          if (success) setUnreached(retainAnswers(draft.sheet, next.sheet, unreached));
+          else setComplete(retainAnswers(draft.sheet, next.sheet, complete));
           resolve();
         }}
       />
@@ -161,31 +185,25 @@ export function ContactForm({ client, sheet, plan, week, done }: ContactFormProp
           max={localTime(new Date())}
         />
       </label>
-      {success
-        ? (
-          <Checklist
-            sheet={draft.sheet}
-            choices={choices}
-            onAnswer={(id, code) => setChoices(previous => ({ ...previous, [id]: code }))}
-          />
-        )
-        : <UnreachedChecklist sheet={draft.sheet} />}
+      <Questions
+        sheet={draft.sheet}
+        choices={choices}
+        onAnswer={(id, code) => setChoices(previous => ({ ...previous, [id]: code }))}
+      />
       <label hidden={!success} className={success ? 'crisis-check' : ''}>
         <input type="checkbox" name="crisis" disabled={!success} /> 위기 발견으로 기록
       </label>
-      <label className="field" style={success ? { display: 'none' } : {}}>
-        미조치 사유
-        <input list="no-action-reasons" name="reason" required={!success} disabled={success} />
+      <label className="field" hidden={success}>
+        미조치 사유 (선택)
+        <input list="no-action-reasons" name="reason" maxLength={2000} disabled={success} />
         <datalist id="no-action-reasons">
           {['연락 불가', '대상자 거부', '자원 부족', '기타'].map(s => <option key={s}>{s}</option>)}
         </datalist>
       </label>
-      {features.successReason && (
-        <label className="field" style={!success ? { display: 'none' } : {}}>
-          후속 조치가 없는 경우 사유 (선택)
-          <input name="success_reason" disabled={!success} />
-        </label>
-      )}
+      <label className="field" hidden={!success}>
+        후속 조치가 없는 경우 사유 (선택)
+        <input name="success_reason" maxLength={2000} disabled={!success} />
+      </label>
       <label className="field">메모<textarea name="memo" maxLength={2000} /></label>
       <label className="field">
         다음 확인일
@@ -211,17 +229,6 @@ export function ContactForm({ client, sheet, plan, week, done }: ContactFormProp
   );
 }
 
-interface Check {
-  status: 'PENDING' | 'RUNNING' | 'COMPLETE' | 'INCOMPLETE' | 'FAILED';
-  client_version: number;
-  contact_id: string;
-  recommended_check_date: string | null;
-  reason: string;
-  basis: string[];
-  as_of_at: string;
-  rule_version: string;
-}
-
 const calculations: Record<string, string> = {
   PENDING: '계산 대기',
   RUNNING: '계산 중',
@@ -229,61 +236,6 @@ const calculations: Record<string, string> = {
   INCOMPLETE: '추가 확인 필요',
   FAILED: '계산 실패'
 };
-
-interface NextCheckProps {
-  client: Client;
-  done: () => void;
-  contactId?: string;
-}
-
-export function NextCheck({ client, done, contactId }: NextCheckProps) {
-  const [revision, setRevision] = useState(0);
-  const path = routes.nextCheck(client.id);
-  const { value: check, error } = useData<Check>(path, revision);
-  const refresh = () => setRevision(n => n + 1);
-  if (!check) return <Feedback error={error} retry={refresh} />;
-  const date = check.status === 'COMPLETE' && check.recommended_check_date;
-  const outdated = contactId && contactId !== check.contact_id;
-  const overdue = date && date < localTime(new Date()).slice(0, 10);
-  const pending = check.status === 'PENDING' || check.status === 'RUNNING';
-  const recommendation = outdated ? '최신 기록 반영 대기' : date || (pending ? '계산 대기' : '추가 확인 필요');
-  const canApply = !outdated && date && !overdue && date !== client.next_check_date;
-
-  return (
-    <div className="check-suggestion">
-      <h3>다음 확인 일정</h3>
-      <p>
-        담당자 입력 {client.next_check_date || '미정'} · 권장일 {recommendation}
-        {!outdated && overdue && <span className="badge high">기한 경과</span>}
-      </p>
-      {!outdated && (
-        <>
-          <p>{check.reason}</p>
-          <details>
-            <summary>추천 근거</summary>
-            {check.basis?.join(' · ')} · {stamp(check.as_of_at)} · 규칙 {check.rule_version}
-          </details>
-        </>
-      )}
-      <button className="btn text" type="button" onClick={refresh}>권장일 다시 조회</button>
-      {canApply && (
-        <SaveForm
-          path={path}
-          label="권장일로 일정 변경"
-          build={() => ({
-            expected_version: check.client_version,
-            contact_id: check.contact_id,
-            next_check_date: date,
-            rule_version: check.rule_version
-          })}
-          done={done}
-        >
-          <span className="tiny">적용하면 기존 확인일이 변경됩니다.</span>
-        </SaveForm>
-      )}
-    </div>
-  );
-}
 
 interface ReceiptProps {
   saved: SavedContact;
@@ -293,15 +245,15 @@ interface ReceiptProps {
 
 export function ContactReceipt({ saved, open, clientId }: ReceiptProps) {
   const [revision, refresh] = useState(0);
-  const live = useData<{ calculation_status: string }>(revision ? clientPath(clientId) + '/risk' : null, revision);
+  const live = useData<{ calculation_status: string }>(clientPath(clientId) + '/risk', revision);
   const success = saved.result === 'SUCCESS';
   const resultLabel = success ? '확인 완료' : saved.result === 'FAILED' ? '연락 실패' : '거부';
   const pending = ['PENDING', 'RUNNING'].includes(saved.calculation_status);
-  const refreshing = !!revision && !live.value && !live.error;
+  const refreshing = !live.value && !live.error;
 
   return (
     <section className="notice receipt" role="status">
-      <b>현장 기록 저장 완료 · {saved.contact_id}</b>
+      <b>현장 기록 저장 완료</b>
       <p>{channelLabels[saved.channel]} {stamp(saved.occurred_at)} ({resultLabel})</p>
       <p>
         최근 시도 {stamp(saved.last_attempt_at)}<br />최근 성공 {stamp(saved.last_success_at, '이력 없음')}<br />다음 확인일 {saved.next_check_date || '미정'}
@@ -326,12 +278,10 @@ export function ContactReceipt({ saved, open, clientId }: ReceiptProps) {
           >계산 상태 확인</button>
         </div>
       )}
-      {success && (
-        <div className="actions">
-          <button className="btn" onClick={() => open('benefits')}>혜택 기록 이어가기</button>
-          <button className="btn" onClick={() => open('referral')}>부서 연계하기</button>
-        </div>
-      )}
+      <div className="actions">
+        {success && <button className="btn" onClick={() => open('benefits')}>혜택 기록 이어가기</button>}
+        <button className="btn" onClick={() => open('referral')}>부서 연계하기</button>
+      </div>
     </section>
   );
 }

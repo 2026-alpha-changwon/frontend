@@ -1,115 +1,131 @@
 import { ChevronDown, ExternalLink } from 'lucide-react';
-import population from './city-population.json';
-import type { Client } from './model';
+import { Feedback, type Remote } from './serverShared';
+import { populationOf, type Region, type RegionIndicators } from './regionData';
 import './city-population.css';
 
-const format = new Intl.NumberFormat('ko-KR');
-const percent = new Intl.NumberFormat('ko-KR', {
-  style: 'percent',
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1
-});
+const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 
-interface CityPopulationProps {
-  district: string;
-  dong: string;
-  onSelect: (district: string, dong: string) => void;
-  clients?: Client[];
+function amount(value: number | null, unit: string) {
+  return value == null ? '자료 없음' : format.format(value) + unit;
 }
 
-export function CityPopulation({ district, dong, onSelect, clients }: CityPopulationProps) {
-  const area = population.districts.find(item => item.name === district);
-  const town = area?.dongs.find(item => item.name === dong);
-  const current = town ?? area ?? population;
-  const title = area ? [area.name, town?.name ?? '전체'].join(' ') : '창원시 전체';
-  const ranking = [...(area?.dongs ?? population.districts)].sort((a, b) => b.older / b.total - a.older / a.total);
-  const rankingTitle = area ? area.name + ' 읍면동별 고령비율' : '창원시 구별 고령비율';
-  const assigned = new Set(clients?.flatMap(({ region }) => {
-    const districtName = region.district_name.split(' ').at(-1);
-    if (!area) return [districtName];
-    return area.name === districtName ? [region.name] : [];
-  }));
+interface CityPopulationProps {
+  regions: Region[];
+  current: Region;
+  district?: Region;
+  stats: Remote<RegionIndicators>;
+  comparison: Remote<RegionIndicators[]>;
+  expanded: boolean;
+  onSelect: (code: string) => void;
+  onToggle: (open: boolean) => void;
+  retry: () => void;
+  retryComparison: () => void;
+}
 
-  function selectTown(code: string) {
-    if (!code) return onSelect(area?.name ?? '', '');
-    for (const group of population.districts) {
-      const selected = group.dongs.find(item => item.code === code);
-      if (selected) return onSelect(group.name, selected.name);
-    }
-  }
+export function CityPopulation({
+  regions, district, current, stats, comparison, expanded, onSelect, onToggle, retry, retryComparison
+}: CityPopulationProps) {
+  const city = regions.find(item => item.level === 'CITY');
+  const districts = regions.filter(item => item.level === 'DISTRICT');
+  const town = current.level === 'EUP_MYEON_DONG' ? current : undefined;
+  const title = district ? [district.name, town?.name ?? '전체'].join(' ') : '창원시 전체';
+  const population = stats.value && populationOf(stats.value);
+  const source = stats.value?.public_indicators.find(item => item.metric === 'population_total')?.source;
+  const rankingTitle = district ? district.name + ' 읍면동별 고령비율' : '창원시 구별 고령비율';
+  const ranking = comparison.value?.map(area => ({
+    ...area.region, ...populationOf(area),
+    assigned: area.assignment.assigned_count > 0, month: area.reference_month
+  }));
+  const comparable = ranking?.every(item => item.month === stats.value?.reference_month);
+  if (comparable) ranking?.sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));
+  const ranks = new Map<number, number>();
+  if (comparable) ranking?.forEach(({ ratio }, index) => {
+    if (ratio != null && !ranks.has(ratio)) ranks.set(ratio, index + 1);
+  });
 
   return (
     <section className="panel city-population" aria-label="창원시 주민등록 인구">
       <div className="panel-head">
         <div>
           <h2>{title} 주민등록 인구</h2>
-          <p><time dateTime={population.date}>{population.date}</time> 기준 · 행정안전부</p>
+          {stats.value && (
+            <p><time dateTime={stats.value.reference_month}>{stats.value.reference_month}</time> 기준 · {source?.source ?? '출처 미제공'}</p>
+          )}
         </div>
         <div className="population-filters">
-          <select aria-label="인구 통계 구" value={area?.name ?? ''}
-            onChange={event => onSelect(event.target.value, '')}>
-            <option value="">창원시 전체</option>
-            {population.districts.map(({ code, name }) => <option key={code}>{name}</option>)}
+          <select aria-label="인구 통계 구" value={district?.code ?? city?.code}
+            onChange={event => onSelect(event.target.value)}>
+            {city && <option value={city.code}>창원시 전체</option>}
+            {districts.map(item => <option value={item.code} key={item.code}>{item.name}</option>)}
           </select>
           <select aria-label="인구 통계 읍면동" value={town?.code ?? ''}
-            onChange={event => selectTown(event.target.value)}>
+            onChange={event => onSelect(event.target.value || district?.code || current.code)}>
             <option value="">읍면동 전체</option>
-            {(area ? [area] : population.districts).map(group => (
+            {(district ? [district] : districts).map(group => (
               <optgroup key={group.code} label={group.name}>
-                {group.dongs.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+                {regions.filter(item => item.parent_code === group.code).map(({ code, name }) => (
+                  <option key={code} value={code}>{name}</option>
+                ))}
               </optgroup>
             ))}
           </select>
         </div>
       </div>
       <div className="panel-body">
-        <div className="region-population" aria-live="polite" aria-atomic="true">
-          <div><h3>총인구</h3><strong>{format.format(current.total)}명</strong></div>
-          <div><h3>65세 이상</h3><strong>{format.format(current.older)}명</strong></div>
-          <div><h3>고령비율</h3><strong>{percent.format(current.older / current.total)}</strong></div>
-        </div>
-        <details className="region-ranking" open>
-          <summary>{rankingTitle}<ChevronDown size={18} aria-hidden="true" /></summary>
-          <div className="table-wrap">
-            <table aria-label={rankingTitle}>
-              <thead>
-                <tr><th>순위</th><th>{area ? '읍면동' : '구'}</th><th>총인구</th><th>65세 이상</th><th>고령비율</th></tr>
-              </thead>
-              <tbody>
-                {ranking.map(({ code, name, total, older }, index) => (
-                  <tr key={code}>
-                    <td>{index + 1}</td>
-                    <td>
-                      <button type="button" className="btn text" aria-pressed={area && town?.code === code}
-                        onClick={() => area ? onSelect(area.name, name) : onSelect(name, '')}>
-                        {name}
-                      </button>
-                      {assigned.has(name) && <small>서버 배정 사례</small>}
-                    </td>
-                    <td data-label="총인구">{format.format(total)}</td>
-                    <td data-label="65세 이상">{format.format(older)}</td>
-                    <td>
-                      <div className="population-ratio">
-                        <span aria-hidden="true"><i style={{ width: percent.format(older / total) }} /></span>
-                        {percent.format(older / total)}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {population ? (
+          <div className="region-population" aria-live="polite" aria-atomic="true">
+            <div><h3>총인구</h3><strong>{amount(population.total, '명')}</strong></div>
+            <div><h3>65세 이상</h3><strong>{amount(population.older, '명')}</strong></div>
+            <div><h3>고령비율</h3><strong>{amount(population.ratio, '%')}</strong></div>
           </div>
+        ) : <Feedback error={stats.error} retry={retry} />}
+        <details className="region-ranking" open={expanded} onToggle={event => onToggle(event.currentTarget.open)}>
+          <summary>{rankingTitle}<ChevronDown size={18} aria-hidden="true" /></summary>
+          {!ranking ? <Feedback error={comparison.error} retry={retryComparison} /> : (
+            <div className="table-wrap">
+              {!comparable && <p className="tiny">기준월이 달라 순위를 표시하지 않습니다.</p>}
+              <table aria-label={rankingTitle}>
+                <thead>
+                  <tr><th>순위</th><th>{district ? '읍면동' : '구'}</th><th>총인구</th><th>65세 이상</th><th>고령비율</th></tr>
+                </thead>
+                <tbody>
+                  {ranking.map(({ code, name, total, older, ratio, assigned }) => (
+                    <tr key={code}>
+                      <td>{ratio == null ? '–' : ranks.get(ratio) ?? '–'}</td>
+                      <td>
+                        <button type="button" className="btn text" aria-pressed={town?.code === code}
+                          onClick={() => onSelect(code)}>
+                          {name}
+                        </button>
+                        {assigned && <small>서버 배정 사례</small>}
+                      </td>
+                      <td data-label="총인구">{amount(total, '명')}</td>
+                      <td data-label="65세 이상">{amount(older, '명')}</td>
+                      <td>
+                        <div className="population-ratio">
+                          {ratio != null && <span aria-hidden="true"><i style={{ width: ratio + '%' }} /></span>}
+                          {amount(ratio, '%')}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {ranking?.length === 0 && <p>비교 가능한 하위 지역이 없습니다.</p>}
         </details>
-        <details className="population-sources tiny">
-          <summary>통계 출처와 계산 방법</summary>
-          <p>고령비율은 같은 달 말의 주민등록 인구 중 만 65세 이상인 사람의 비율입니다.
-            통·반별 인구를 행정동별로 합산하고, 구별 합계는 도로명별 인구와 대조했습니다.</p>
-          {population.sources.map(source => (
-            <a href={source.url} key={source.url} target="_blank" rel="noreferrer">
-              {source.name} <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          ))}
-        </details>
+        {stats.value && (
+          <details className="population-sources tiny">
+            <summary>통계 출처와 계산 방법</summary>
+            <p>고령비율은 같은 달 말의 전체 주민등록 인구 중 만 65세 이상인 사람의 비율입니다.</p>
+            {source && /^https?:\/\//i.test(source.source_url) && (
+              <a href={source.source_url} target="_blank" rel="noreferrer">
+                {source.source} <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            )}
+          </details>
+        )}
       </div>
     </section>
   );

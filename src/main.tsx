@@ -14,6 +14,6 @@ const root = document.getElementById('root')!;
 
 createRoot(root).render(<StrictMode>
   <SessionGate>
-    {(session, logout) => <App key={session?.user.id} session={session} logout={logout} />}
+    {(session, logout) => <App key={session.user.id} session={session} logout={logout} />}
   </SessionGate>
 </StrictMode>);

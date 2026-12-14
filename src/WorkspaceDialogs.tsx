@@ -105,7 +105,7 @@ interface WorkspaceDialogProps {
   overlay: Overlay;
   clients: Remote<Client[]>;
   plans: Remote<Plan[]>;
-  session?: Session;
+  session: Session;
   district: string;
   week: string;
   notice: string;
@@ -164,23 +164,12 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
   return (
     <Dialog title="현재 담당자" onClose={onClose}>
       <div className="login-box">
-        {session
-          ? (
-            <>
-              <h3>{session.user.name} · {roles[session.role]}</h3>
-              <p>{session.organization.name} · {district}</p>
-              {session.expires_at && <p>세션 만료 {stamp(session.expires_at)}</p>}
-            </>
-          )
-          : (
-            <>
-              <h3>개발 서버 공통 담당자</h3>
-              <p>현재 API는 공통 담당자의 배정 범위에서 조회와 저장을 처리합니다. 수신함은 서버에서 지정한 수신 담당자의 요청을 표시합니다.</p>
-            </>
-          )}
+        <h3>{session.user.name} · {roles[session.role]}</h3>
+        <p>{session.organization.name}{district !== session.organization.name && ' · ' + district}</p>
+        <p>세션 만료 {stamp(session.expires_at)}</p>
         <button className="btn" onClick={onLeave}>
           <LogOut size={16} />
-          {session ? '로그아웃' : '업무 화면 나가기'}
+          로그아웃
         </button>
       </div>
     </Dialog>

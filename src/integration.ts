@@ -1,104 +1,81 @@
-/// <reference types="vite/client" />
 import { clientPath } from './model.ts';
 
-const enabled = new Set((import.meta.env?.VITE_API_FEATURES ?? '').split(',').map((s: string) => s.trim()));
-
-export const features = {
-  auth: enabled.has('auth'),
-  weather: enabled.has('weather'),
-  regions: enabled.has('regions'),
-  weekly: enabled.has('weekly'),
-  benefitContact: enabled.has('benefitContact'),
-  successReason: enabled.has('successReason'),
-  basisReview: enabled.has('basisReview'),
-  nextCheck: enabled.has('nextCheck')
-};
-
 export const routes = {
-  session: '/auth/session',
+  session: '/auth/me',
   login: '/auth/login',
   logout: '/auth/logout',
-  assignments: '/users/assignments',
-  weather: (regionId: string) => '/weather/alerts?region_id=' + encodeURIComponent(regionId),
-  regions: '/regions/overview',
-  weekly: (week: string, month: string, scope: string) => '/reports/weekly?' + new URLSearchParams({
-    week_start: week,
-    month,
-    ...(scope ? { scope_id: scope } : {})
-  }),
-  nextCheck: (id: string) => clientPath(id) + '/next-check'
+  assignments: '/admin/assignments',
+  regions: '/regions',
+  pilotRegions: '/regions?pilot_only=true',
+  indicators: (code: string) => '/regions/' + encodeURIComponent(code) + '/indicators',
+  weather: (code: string) => '/regions/' + encodeURIComponent(code) + '/weather',
+  facilities: '/facilities',
+  facility: (id: string) => '/facilities/' + encodeURIComponent(id),
+  stops: '/bus-stops',
+  routeLink: '/routes/link',
+  nearby: (id: string) => clientPath(id) + '/nearby?limit=3',
+  weekly: (week: string) => '/reports/weekly?week_start=' + encodeURIComponent(week),
+  monthly: (month: string) => '/reports/monthly?month=' + encodeURIComponent(month),
+  recommendations: (clientId: string, contactId: string) =>
+    clientPath(clientId) + '/contacts/' + encodeURIComponent(contactId) + '/recommendations'
 };
 
 export const expiredEvent = 'care-session-expired';
 
 export function benefitLink(values: FormData) {
-  return features.benefitContact ? { contact_id: values.get('contact_id') || null } : {};
+  const id = values.get('contact_id');
+  return typeof id === 'string' && id ? { contact_id: id } : {};
 }
 
-export function reviewFields(values: FormData, action: string, version?: string) {
-  if (!features.basisReview || action === 'DEFER') return {};
-
-  return {
-    basis_reviewed: values.has('basis_reviewed'),
-    ...(version && { recommendation_version: version })
-  };
+export function reviewFields(values: FormData, action: string) {
+  return action === 'CONFIRM' ? { evidence_reviewed: values.has('evidence_reviewed') } : {};
 }
 
-interface Transport {
-  path: string;
-  method: string;
-  body?: object;
-  credentials: RequestCredentials;
-  headers: Record<string, string>;
-}
-
-export function transport(path: string, method: string, body?: object): Transport {
+export function transport(path: string, method: string, body?: object) {
   return {
     path,
     method,
     body,
-    credentials: features.auth ? 'include' : 'omit',
-    headers: body ? { 'Content-Type': 'application/json' } : {}
+    credentials: 'include' as const,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined
   };
 }
 
 type Payload = Record<string, unknown>;
 
-function hasIndicators(area: Payload) {
-  return !!area && Array.isArray(area.indicators);
-}
-
-function validDistrict(district: Payload) {
-  return hasIndicators(district) && Array.isArray(district.dongs) && district.dongs.every(hasIndicators);
-}
-
 function validWeather(data: Payload) {
-  const status = data.collection_status;
-  if (!['OK', 'DELAYED', 'FAILED'].includes(String(status))) return false;
-  return Array.isArray(data.alerts) || status !== 'OK' && data.alerts == null;
+  if (!['SUCCESS', 'DELAYED', 'FAILED', 'UNAVAILABLE'].includes(String(data.fetch_status))) return false;
+  if (data.fetch_status !== 'SUCCESS') return data.alert_status === 'UNKNOWN';
+  return Array.isArray(data.active_alerts)
+    && data.alert_status === (data.active_alerts.length ? 'ACTIVE' : 'NONE');
 }
 
-function validRecommendation(data: Payload) {
-  const date = data.recommended_check_date;
-
-  return typeof data.status === 'string'
-    && typeof data.contact_id === 'string'
-    && Number.isInteger(data.client_version)
-    && (date == null || /^\d{4}-\d{2}-\d{2}$/.test(String(date)));
+function validRecommendation(id: string, data: Payload) {
+  const advice = data.next_check as Payload | undefined;
+  return typeof data.contact_id === 'string' && encodeURIComponent(data.contact_id) === id
+    && Array.isArray(data.referrals) && Array.isArray(data.manual_question_codes)
+    && !!advice && ['RECOMMENDED', 'PENDING', 'CHECK_REQUIRED', 'NOT_APPLICABLE'].includes(String(advice.status))
+    && (advice.status !== 'RECOMMENDED' || /^\d{4}-\d{2}-\d{2}$/.test(String(advice.recommended_next_check_date)));
 }
 
-function validResponse(path: string, data: Payload) {
-  if (path === routes.assignments) return Array.isArray(data.items);
-  if (path === routes.regions) return Array.isArray(data.districts) && data.districts.every(validDistrict);
-  if (path.startsWith(routes.weather(''))) return validWeather(data);
-  if (path.endsWith('/next-check')) return validRecommendation(data);
+function validResponse(endpoint: string, data: Payload) {
+  if (endpoint === routes.assignments || endpoint === routes.regions) return Array.isArray(data.items);
+  if (endpoint.startsWith('/regions/') && endpoint.endsWith('/indicators')) {
+    return !!data.region && Array.isArray(data.public_indicators) && !!data.assignment;
+  }
+  if (endpoint.startsWith('/regions/') && endpoint.endsWith('/weather')) return validWeather(data);
+  if (endpoint.endsWith('/nearby')) {
+    return ['AVAILABLE', 'UNAVAILABLE'].includes(String(data.location_status))
+      && Array.isArray(data.facilities) && Array.isArray(data.stops);
+  }
+  const contact = endpoint.match(/^\/clients\/[^/]+\/contacts\/([^/]+)\/recommendations$/);
+  if (contact) return validRecommendation(contact[1], data);
   return true;
 }
 
 export function decode(path: string, envelope: unknown, method: string) {
   const data = (envelope as { data?: unknown } | null)?.data;
-  if ((path === routes.logout || path === routes.login) && data == null) return {};
-  if (method === 'GET' && data != null && !validResponse(path, data as Payload)) {
+  if (method === 'GET' && data != null && !validResponse(path.split('?')[0], data as Payload)) {
     throw new Error('조회한 자료의 응답 형식을 확인할 수 없습니다.');
   }
   return data;

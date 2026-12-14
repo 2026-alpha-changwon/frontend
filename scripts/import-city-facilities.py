@@ -1,4 +1,4 @@
-"""Build Changwon public facility points from the city's CSVs and SGIS dong boundaries.
+"""Build supplemental facility points absent from /facilities, using CSVs and SGIS boundaries.
 
 Run from the frontend folder with Python 3.10+:
     python scripts/import-city-facilities.py ../자료 ../changwon/tmp/public-15037805.csv
@@ -12,7 +12,7 @@ import heapq
 import json
 import math
 import struct
-from collections import Counter, defaultdict
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -162,10 +162,6 @@ def nearest_stops(stops):
 def build(source, stop_path):
     folder = source / "창원시 자료"
     shapes = list(boundaries(source / "창원시경계"))
-    registry = defaultdict(set)
-    for row in read_csv(folder / "경상남도 창원시 경로당 현황_20260202.csv"):
-        registry[normalized(row["도로명주소"])].add((row["구청명"].strip(), row["읍면동명"].strip()))
-
     stops = stop_index(stop_path)
     nearest = nearest_stops(stops)
     facilities = {}
@@ -175,6 +171,8 @@ def build(source, stop_path):
             if row.get("영업상태명", "영업") != "영업":
                 continue
             kind = category or row["시설유형"].strip()
+            if kind == "경로당":
+                continue  # Current registry and coordinates come from /facilities.
             name = " ".join(row[name_key].split())
             address = " ".join((row["소재지도로명주소"].strip() or row["소재지지번주소"]).split())
             lat, lng = point(row)
@@ -183,11 +181,6 @@ def build(source, stop_path):
             if not name or len(zones) != 1 or zones[0][0] not in normalized(address):
                 exclusions["구·좌표 불일치"] += 1
                 continue
-            if kind == "경로당":
-                known = registry.get(normalized(address))
-                if known and zones[0] not in known:
-                    exclusions["경로당 명부·행정동 불일치"] += 1
-                    continue
             key = "|".join((kind, normalized(name), normalized(address), str(lat), str(lng)))
             site_id = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
             if site_id in facilities:
@@ -201,8 +194,8 @@ def build(source, stop_path):
             }
 
     sites = list(facilities.values())
-    if len({(s["district"], s["dong"]) for s in sites}) != 55:
-        raise ValueError("Expected all 55 administrative areas")
+    if {s["district"] for s in sites} != set(DISTRICTS.values()):
+        raise ValueError("Expected supplemental facilities in all five districts")
     used = sorted({stop["id"] for site in sites for stop in site["stops"]})
     print("표시", dict(Counter(s["type"] for s in sites)), "제외", dict(exclusions))
     print(f"연결 정류장 {len(used):,} / {len(stops):,}")

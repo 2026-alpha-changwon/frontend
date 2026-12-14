@@ -39,6 +39,16 @@ function statusTone(status: string) {
   return 'blue';
 }
 
+export function referralStatusBody(version: number, status: string, note: string) {
+  const text = note.trim();
+  if (status !== 'IN_PROGRESS' && !text) throw new Error('처리 결과 또는 반려 사유를 입력하세요.');
+  return {
+    expected_version: version,
+    status,
+    ...(text && (status === 'IN_PROGRESS' ? { reason: text } : { result: text }))
+  };
+}
+
 function ReferralDetail({ id, inbox, done }: { id: string; inbox: boolean; done: () => void }) {
   const [revision, setRevision] = useState(0);
   const [choice, setChoice] = useState('');
@@ -63,11 +73,12 @@ function ReferralDetail({ id, inbox, done }: { id: string; inbox: boolean; done:
           path={url + '/status'}
           label="처리 결과 저장"
           done={done}
-          build={f => ({
-            expected_version: referral.version,
-            status,
-            [status === 'REJECTED' ? 'reason' : 'result']: f.get('note')
-          })}
+          build={f => referralStatusBody(referral.version, status, String(f.get('note') || ''))}
+          conflict={() => (
+            <button type="button" className="btn" onClick={() => {
+              if (canLeave()) setRevision(n => n + 1);
+            }}>최신 처리 상태 불러오기</button>
+          )}
         >
           <label className="field">
             처리 상태
@@ -75,7 +86,10 @@ function ReferralDetail({ id, inbox, done }: { id: string; inbox: boolean; done:
               {transitions.map(v => <option value={v} key={v}>{label(v)}</option>)}
             </select>
           </label>
-          <label className="field">처리 결과 또는 반려 사유<textarea required name="note" /></label>
+          <label className="field">
+            {status === 'IN_PROGRESS' ? '진행 사유 (선택)' : status === 'COMPLETED' ? '처리 결과' : '반려 사유'}
+            <textarea required={status !== 'IN_PROGRESS'} name="note" />
+          </label>
         </SaveForm>
       )}
     </div>
@@ -265,13 +279,14 @@ export function ReferralsPage({ clients, revision, retry, onClients, onSaved, ac
 }
 
 interface ClientReferralsProps {
+  clientId: string;
   path: string;
   onSaved: () => void;
   focus?: string;
   initialContact?: string;
 }
 
-export function ClientReferrals({ path, onSaved, focus, initialContact }: ClientReferralsProps) {
+export function ClientReferrals({ clientId, path, onSaved, focus, initialContact }: ClientReferralsProps) {
   const [contactId, setContactId] = useState(initialContact || '');
   const [revision, setRevision] = useState(0);
   const { value, error } = useContactHistory(path, revision);
@@ -302,7 +317,7 @@ export function ClientReferrals({ path, onSaved, focus, initialContact }: Client
             </label>
             {!value.length && <p>현장 기록 저장 후 기관을 선택할 수 있습니다.</p>}
             {contactId && !selected && <button className="btn" onClick={() => refresh()}>저장한 기록 다시 조회</button>}
-            {selected && <ReferralForm key={contactId} path={path} contact={selected} done={onSaved} />}
+            {selected && <ReferralForm key={contactId} clientId={clientId} path={path} contact={selected} done={onSaved} />}
           </>
         )
         : <Feedback error={error} retry={() => refresh()} />}

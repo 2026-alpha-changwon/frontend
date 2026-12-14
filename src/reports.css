@@ -29,6 +29,12 @@
 .report-scope { color: var(--accent-dark); font-size: var(--text-body); margin-bottom: var(--space-xs) }
 .report-month { row-gap: var(--space-xs) }
 .report-month > strong { padding: var(--space-2xs) var(--space-sm); color: var(--accent-dark); background: var(--accent-soft); border-radius: var(--control-radius) }
+.monthly-details { margin-top: var(--form-gap); border-top: 1px solid var(--line) }
+.monthly-details > summary { padding-block: var(--space-sm); color: var(--accent); font-weight: 600 }
+.monthly-details .panel { margin: 0; border: 0 }
+.monthly-details .panel-head, .monthly-details .panel-body { padding-inline: 0 }
+.monthly-details .panel-head { padding-top: var(--space-xs) }
+.monthly-details .report-evidence { --record-inset: 0px }
 .report-stamp, .report-scope strong:first-child, .report-month > strong, .report-month > span { white-space: nowrap }
 .report-metrics {
   display: grid;
@@ -100,7 +106,8 @@
 @container (max-width: 27rem) {
   .report-period .actions { grid-auto-flow: row }
   .report-month > strong { justify-self: start }
-  .report-month { display: grid; grid-template-columns: auto 1fr }
+  .report-month { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .report-month > span:nth-of-type(2) { grid-row: 3; grid-column: 1 / -1 }
   .report-month :is(strong, small) { grid-column: 1 / -1 }
 }
 

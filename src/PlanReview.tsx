@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { features, reviewFields } from './integration';
-import { channelLabels, localTime, monday, recommendationReason, stamp, type Plan } from './model';
+import { reviewFields } from './integration';
+import { channelLabels, localTime, monday, recommendationReason, stamp, type Plan, type Worker } from './model';
 import { SaveForm } from './serverShared';
 import { useAction } from './useAction';
 import { request } from './workspace';
@@ -67,12 +67,28 @@ export function PlanScore({ plan }: { plan: Plan }) {
   );
 }
 
+export function ReviewEvidence({ plan, workers }: { plan: Plan; workers?: Worker[] }) {
+  const review = plan.evidence_review;
+  if (!review) {
+    return plan.review_status === 'CONFIRMED' ? <small className="score">근거 검토 기록 없음</small> : null;
+  }
+  const reviewer = workers?.find(worker => worker.id === review.reviewer_id);
+  const details = [
+    review.reviewed ? '근거 검토 완료' : '근거 확인 안 함',
+    reviewer?.name,
+    stamp(review.reviewed_at, ''),
+    '추천 버전 ' + review.recommendation_version
+  ];
+  return <small className="score">{details.filter(Boolean).join(' · ')}</small>;
+}
+
 interface ReviewProps {
   p: Plan;
   done: () => void;
+  retry: () => void;
 }
 
-export function Review({ p: plan, done }: ReviewProps) {
+export function Review({ p: plan, done, retry }: ReviewProps) {
   const confirmed = plan.review_status === 'CONFIRMED';
   const scheduleAction = confirmed ? 'RESCHEDULE' : 'CONFIRM';
   const [action, setAction] = useState<string>(scheduleAction);
@@ -82,11 +98,13 @@ export function Review({ p: plan, done }: ReviewProps) {
   const reasonRequired = deferred || channel !== plan.recommended_channel;
 
   function buildReview(values: FormData) {
+    const reason = String(values.get('reason') ?? '').trim();
+    if (reasonRequired && !reason) throw new Error('보류 또는 방식 변경 사유를 입력해 주세요.');
     return {
       expected_version: plan.version,
       action,
-      reason: values.get('reason') || null,
-      ...reviewFields(values, action, plan.recommendation_version),
+      reason: reason || null,
+      ...reviewFields(values, action),
       ...(!deferred && { channel, scheduled_at: new Date(values.get('at') + '+09:00').toISOString() })
     };
   }
@@ -97,6 +115,12 @@ export function Review({ p: plan, done }: ReviewProps) {
       path={'/plans/' + encodeURIComponent(plan.plan_id) + '/review'}
       done={done}
       build={buildReview}
+      conflict={() => (
+        <div className="notice">
+          <p>최신 계획을 다시 불러오면 작성 중인 내용이 초기화됩니다.</p>
+          <button type="button" className="btn" onClick={retry}>주간 계획 다시 불러오기</button>
+        </div>
+      )}
     >
       <h3>{plan.client_name} 계획 검토</h3>
       <div className="notice">
@@ -104,18 +128,14 @@ export function Review({ p: plan, done }: ReviewProps) {
         <p>{recommendationReason(plan)}</p>
         <PlanScore plan={plan} />
         {plan.needs_benefit_review && <span className="badge medium">혜택 확인 필요</span>}
-        {plan.basis_reviewed && (
-          <p>지난 검토 {plan.reviewed_by?.name} · {stamp(plan.reviewed_at)} · {plan.recommendation_version}</p>
-        )}
+        <ReviewEvidence plan={plan} />
       </div>
-      {!deferred && (features.basisReview
-        ? (
-          <label className="crisis-check">
-            <input name="basis_reviewed" type="checkbox" />
-            추천 근거를 직접 확인했습니다
-          </label>
-        )
-        : <p className="tiny">현재 서버에서는 근거 검토 여부를 별도로 기록하지 않습니다.</p>)}
+      {action === 'CONFIRM' && (
+        <label className="crisis-check">
+          <input name="evidence_reviewed" type="checkbox" />
+          추천 근거를 직접 확인했습니다
+        </label>
+      )}
       <label className="field">
         조치
         <select value={action} onChange={e => setAction(e.target.value)}>

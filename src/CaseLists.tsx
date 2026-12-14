@@ -4,18 +4,17 @@ import {
   stamp, channelLabels, currentGrade, gradeLabels, gradeTone, householdLabel, localTime,
   monday, recommendationReason, weekLabel, type Client, type Plan
 } from './model';
-import { Feedback, PAGE_SIZE, Pages, useData, type Remote } from './serverShared';
+import { Feedback, PAGE_SIZE, Pages, useCollection, useData, type Remote } from './serverShared';
 import type { DetailTab } from './ServerWorkspace';
-import { GeneratePlans, PlanScore } from './PlanReview';
+import { GeneratePlans, PlanScore, ReviewEvidence } from './PlanReview';
 import { canLinkPlan } from './ContactConflict';
 import { label } from './CaseEvidence';
-import { features } from './integration';
-import { ServerRegions } from './RegionalData';
 import { PublicAccessPanel } from './PublicAccessPanel';
 
 interface Props {
   clients: Remote<Client[]>;
   plans: Remote<Plan[]>;
+  pilotRegions?: Client['region'][];
   week: string;
   revision: number;
   retry: () => void;
@@ -43,11 +42,11 @@ function Person({ client }: { client: Client }) {
   );
 }
 
-function regions(clients?: Client[]) {
-  const names = new Map(clients?.map(({ region }) => [
-    region.id, region.district_name + ' ' + region.name
-  ]));
-  return [...names].sort(([, a], [, b]) => a.localeCompare(b, 'ko'));
+function RegionOptions({ clients, pilotRegions }: Pick<Props, 'clients' | 'pilotRegions'>) {
+  const regions = pilotRegions ?? clients.value?.map(client => client.region) ?? [];
+  const names = new Map(regions.map(({ id, district_name, name }) => [id, [district_name, name].filter(Boolean).join(' ')]));
+  return [...names].sort(([, a], [, b]) => a.localeCompare(b, 'ko'))
+    .map(([id, name]) => <option key={id ?? name} value={id}>{name}</option>);
 }
 
 const defaultFilters = { search: '', dong: '', risk: '', sort: 'priority:desc', days: '' };
@@ -129,7 +128,7 @@ function ClientRow({ client, plan, hasPlans, open }: { client: Client; plan?: Pl
   );
 }
 
-export function ClientList({ clients, plans, week, revision, retry, open, initialFilter, pick }: Props & { initialFilter: string; pick: () => void }) {
+export function ClientList({ clients, plans, pilotRegions, week, revision, retry, open, initialFilter, pick }: Props & { initialFilter: string; pick: () => void }) {
   const [filters, setFilters] = useState({ ...defaultFilters, risk: initialFilter });
   const [page, setPage] = useState(1);
   const { search, dong, risk, sort, days } = filters;
@@ -188,7 +187,7 @@ export function ClientList({ clients, plans, week, revision, retry, open, initia
             }}
           >
             <option value="">전체 행정동</option>
-            {regions(clients.value).map(([v, n]) => <option key={v ?? n} value={v}>{n}</option>)}
+            <RegionOptions clients={clients} pilotRegions={pilotRegions} />
           </select>
           <select
             aria-label="위험도 필터"
@@ -286,36 +285,25 @@ export function ClientList({ clients, plans, week, revision, retry, open, initia
   );
 }
 
-interface Visit {
-  client_id: string;
-  plan_id: string;
-  client_name: string;
+interface Visit extends Pick<Plan, 'plan_id' | 'client_id' | 'client_name' | 'region_name' | 'execution_status'> {
+  order: number;
   scheduled_at: string;
-  access?: {
-    verified: boolean;
-    stop_name: string;
-    walk_minutes?: number;
-    instructions?: string[];
-    source_label: string;
-    reference_date: string;
-  };
-}
-
-export function VisitAccess({ access: a }: { access?: Visit['access'] }) {
-  if (!a?.verified) return <small className="tiny">검증된 정류장·도보 경로 미제공</small>;
-
-  return (
-    <details>
-      <summary>{a.stop_name} ({a.walk_minutes == null ? '도보 시간 미제공' : '도보 ' + a.walk_minutes + '분'})</summary>
-      {a.instructions?.map((step, i) => <p key={i}>{i + 1}. {step}</p>)}
-      <p className="tiny">{a.source_label} ({a.reference_date})</p>
-    </details>
-  );
+  location: { latitude: number; longitude: number } | null;
 }
 
 const reviewLabel = { RECOMMENDED: '추천', CONFIRMED: '확정', DEFERRED: '보류' };
 
 const executionLabel = { NOT_STARTED: '미진행', CONFIRMED: '확인 완료', CONTACT_FAILED: '연락 실패' };
+
+export function VisitSummary({ visit }: { visit: Visit }) {
+  return (
+    <small className="tiny">
+      {visit.region_name} · {executionLabel[visit.execution_status]} · {visit.location
+        ? '대상자 상세에서 주변 시설과 정류장 확인'
+        : '위치 정보 없음'}
+    </small>
+  );
+}
 
 const statuses = [
   {
@@ -355,13 +343,13 @@ function TodayVisits({ revision, retry, open }: Pick<Props, 'revision' | 'retry'
             ? (
               <ol className="visit-order">
                 {today.value.items.map(p => (
-                  <li key={p.plan_id}>
+                  <li key={p.plan_id} value={p.order}>
                     <div>
                       <button type="button" className="btn text" onClick={() => open(p.client_id)}>
                         <time dateTime={p.scheduled_at}>{localTime(new Date(p.scheduled_at)).slice(11)}</time>
                         {p.client_name}
                       </button>
-                      <VisitAccess access={p.access} />
+                      <VisitSummary visit={p} />
                     </div>
                   </li>
                 ))}
@@ -371,7 +359,7 @@ function TodayVisits({ revision, retry, open }: Pick<Props, 'revision' | 'retry'
           : <Feedback error={today.error} retry={retry} />}
         <details className="public-plans" onToggle={event => setShowFacilities(event.currentTarget.open)}>
           <summary>공개 시설 기준 정류장·도보 길찾기</summary>
-          {showFacilities && (features.regions ? <ServerRegions compact revision={revision} /> : <PublicAccessPanel />)}
+          {showFacilities && <PublicAccessPanel />}
         </details>
       </div>
     </section>
@@ -395,7 +383,7 @@ function PlanRow({ plan, client, open }: { plan: Plan; client?: Client; open: Pr
         </button>
       </td>
       <td className="plan-channel">
-        <strong>{plan.rank !== null && <span className="rank">{plan.rank}순위</span>} {channelLabels[plan.channel]}</strong>
+        <strong>{plan.rank != null && <span className="rank">{plan.rank}순위</span>} {channelLabels[plan.channel]}</strong>
         {plan.channel !== plan.recommended_channel && plan.recommended_channel && <small className="score">최초 추천 {channelLabels[plan.recommended_channel]}</small>}
         {(plan.needs_benefit_review ?? client?.needs_benefit_review) && <small className="badge medium">혜택 확인 필요</small>}
       </td>
@@ -404,6 +392,7 @@ function PlanRow({ plan, client, open }: { plan: Plan; client?: Client; open: Pr
         {plan.defer_reason && <small className="score">보류 사유 · {plan.defer_reason}</small>}
         {plan.channel_change_reason && <small className="score">방식 변경 사유 · {plan.channel_change_reason}</small>}
         <PlanScore plan={plan} />
+        <ReviewEvidence plan={plan} workers={client?.workers} />
       </td>
       <td className="case-history">
         <div className="case-date">
@@ -436,14 +425,18 @@ function PlanRow({ plan, client, open }: { plan: Plan; client?: Client; open: Pr
   );
 }
 
-export function PlansPage({ clients, plans, week, revision, retry, open, onWeek, onSaved }: Props & { onWeek: (s: string) => void; onSaved: (m: string) => void }) {
+export function PlansPage({ clients, plans, pilotRegions, week, revision, retry, open, onWeek, onSaved }: Props & { onWeek: (s: string) => void; onSaved: (m: string) => void }) {
   const [dong, setDong] = useState('');
   const [channel, setChannel] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const byId = new Map(clients.value?.map(c => [c.id, c]));
-  const rows = plans.value?.filter(plan => {
-    if (dong && plan.region_id !== dong) return false;
+  const regionPlans = useCollection<Plan>(
+    dong ? '/plans?' + new URLSearchParams({ week_start: week, region_id: dong }) : null,
+    revision
+  );
+  const selected = dong ? regionPlans : plans;
+  const rows = selected.value?.filter(plan => {
     if (channel && plan.channel !== channel) return false;
 
     return !status || reviewLabel[plan.review_status] === status || executionLabel[plan.execution_status] === status;
@@ -487,7 +480,7 @@ export function PlansPage({ clients, plans, week, revision, retry, open, onWeek,
           >
             <span>{name}</span>
             <strong>
-              {plans.value?.filter(match).length ?? '–'}
+              {selected.value?.filter(match).length ?? '–'}
               <small>건</small>
             </strong>
             <small>{note}</small>
@@ -511,7 +504,7 @@ export function PlansPage({ clients, plans, week, revision, retry, open, onWeek,
             }}
           >
             <option value="">전체 행정동</option>
-            {regions(clients.value).map(([v, n]) => <option key={v ?? n} value={v}>{n}</option>)}
+            <RegionOptions clients={clients} pilotRegions={pilotRegions} />
           </select>
           <select
             aria-label="계획 방식"
@@ -562,7 +555,7 @@ export function PlansPage({ clients, plans, week, revision, retry, open, onWeek,
               )}
             </>
           )
-          : <div className="panel-body"><Feedback error={plans.error} retry={retry} /></div>}
+          : <div className="panel-body"><Feedback error={selected.error} retry={retry} /></div>}
       </section>
     </>
   );

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { WorkspaceShell, navs } from './WorkspaceShell';
+import { WorkspaceShell } from './WorkspaceShell';
 import { WorkspaceDialog, type Overlay } from './WorkspaceDialogs';
 import { CareHome } from './CareHome';
 import { ClientList, PlansPage } from './CaseLists';
@@ -10,16 +9,17 @@ import type { DetailTab } from './ServerWorkspace';
 import { ReferralsPage } from './ServerServices';
 import { Assignments, pagesFor, roles, type Session } from './Session';
 import { canLeave, pendingSelector, useCollection, useData } from './serverShared';
-import { assignedWorker, assignmentDistrict, monday, type Client, type Dashboard, type Plan } from './model';
+import { routes } from './integration';
+import type { RegionList } from './regionData';
+import { monday, type Client, type Dashboard, type Plan } from './model';
 
-function useNavigation(session?: Session) {
-  const allowed = pagesFor(session?.role);
-  const canOpen = (id: string) => allowed.includes(id) || (!session && id === 'welcome');
+function useNavigation(session: Session) {
+  const allowed = pagesFor(session.role, session.can_process_referrals);
+  const canOpen = (id: string) => allowed.includes(id);
 
   function readPage() {
     const hash = location.hash.slice(1);
-    const destination = hash === 'welcome' || navs.some(item => item.id === hash) ? hash : 'home';
-    return canOpen(destination) ? destination : allowed[0];
+    return canOpen(hash) ? hash : allowed[0];
   }
 
   const [page, setPage] = useState(readPage);
@@ -64,41 +64,30 @@ function useNavigation(session?: Session) {
   return { allowed, page, go, overlay, setOverlay };
 }
 
-function Welcome({ onStart }: { onStart: () => void }) {
-  return (
-    <div className="login-page">
-      <div className="login-brand">
-        <h1>먼저가요, 창원</h1>
-        <strong>창원시 복지 사례관리</strong>
-        <p>사회복지사를 위한 방문·전화 계획과<br />현장 돌봄 기록을 한곳에서 관리하세요.</p>
-      </div>
-      <div className="login-form">
-        <div className="login-box">
-          <h2>돌봄 업무를 시작하세요</h2>
-          <p>현재 개발 서버는 공통 담당자의 배정 명단을 제공합니다.</p>
-          <button className="account-option" onClick={onStart}>
-            <span className="avatar">담</span>
-            <strong>공통 담당자로 열기</strong>
-            <ChevronRight size={17} />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+export function referralAccess(session: Session) {
+  if (!session.can_process_referrals) return 'sent';
+  return session.role === 'ADMIN' ? 'inbox' : 'both';
 }
 
-function referralAccess(session?: Session) {
-  if (!session) return 'both';
-  return session.role === 'RECEIVER' ? 'inbox' : 'sent';
+export function pilotOptions(list: RegionList | undefined, session: Session) {
+  if (!list) return undefined;
+  const allowed = new Map(session.regions.map(region => [region.id, region]));
+  return list.items.flatMap(region => {
+    if (!region.region_id || !region.pilot) return [];
+    const area = allowed.get(region.region_id);
+    return area ? [{ id: area.id, name: region.name, district_name: area.district_name ?? '' }] : [];
+  });
 }
 
-export function App({ session, logout }: { session?: Session; logout?: () => void }) {
+export function App({ session, logout }: { session: Session; logout: () => void }) {
   const { allowed, page, go, overlay, setOverlay } = useNavigation(session);
   const [week, setWeek] = useState(() => monday());
   const [revision, setRevision] = useState(0);
   const [filter, setFilter] = useState('');
   const [toast, setToast] = useState('');
-  const canReadClients = page !== 'welcome' && allowed.includes('clients');
+  const canReadClients = allowed.includes('clients');
+  const showRegionFilters = page === 'clients' || page === 'plans';
+  const pilot = useData<RegionList>(showRegionFilters ? routes.pilotRegions : null, revision);
   const showPlans = ['home', 'clients', 'plans'].includes(page) || overlay?.type === 'profile';
   const clients = useCollection<Client>(canReadClients ? '/clients' : null, revision);
   const plans = useCollection<Plan>(canReadClients && showPlans ? '/plans?week_start=' + week : null, revision);
@@ -110,7 +99,6 @@ export function App({ session, logout }: { session?: Session; logout?: () => voi
     return () => clearTimeout(timer);
   }, [toast]);
 
-  if (page === 'welcome') return <Welcome onStart={() => go('home')} />;
   const retry = () => setRevision(current => current + 1);
   const saved = (message: string) => {
     retry();
@@ -127,18 +115,15 @@ export function App({ session, logout }: { session?: Session; logout?: () => voi
     setFilter(value);
     go('clients');
   };
-  const shared = { clients, plans, week, revision, retry, open };
-  const district = session
-    ? session.regions.map(r => r.name).join(' · ') || session.organization.name
-    : assignmentDistrict(clients.value);
-  const workerName = session?.user.name ?? assignedWorker(clients.value)?.name;
-  const leave = logout ?? (() => go('welcome'));
+  const shared = { clients, plans, week, revision, retry, open, pilotRegions: pilotOptions(pilot.value, session) };
+  const district = session.regions.map(r => r.name).join(' · ') || session.organization.name;
+  const workerName = session.user.name;
 
   return (
     <>
       <WorkspaceShell
         allowed={allowed}
-        role={session ? roles[session.role] : '공통 담당자'}
+        role={roles[session.role]}
         district={district}
         week={week}
         queriedAt={summary.value?.queried_at ?? clients.meta?.queried_at}
@@ -149,9 +134,9 @@ export function App({ session, logout }: { session?: Session; logout?: () => voi
         inactive={!!overlay}
         onAccount={() => setOverlay({ type: 'account' })}
         onRefresh={() => canLeave() && retry()}
-        onLogout={leave}
+        onLogout={logout}
       >
-        {page === 'assignments' && <Assignments revision={revision} retry={retry} />}
+        {page === 'assignments' && <Assignments session={session} revision={revision} retry={retry} />}
         {page === 'home' && (
           <CareHome
             workerName={workerName}
@@ -170,6 +155,10 @@ export function App({ session, logout }: { session?: Session; logout?: () => voi
             onClient={open}
           />
         )}
+        {pilot.error && <div className="connection-state" role="alert">
+          <p>시범 지역 목록을 가져오지 못했습니다. 배정된 대상자의 지역을 표시합니다.</p>
+          <button type="button" className="btn" onClick={retry}>다시 불러오기</button>
+        </div>}
         {page === 'clients' && <ClientList key={filter} {...shared} initialFilter={filter} pick={pick} />}
         {page === 'plans' && <PlansPage {...shared} onWeek={setWeek} onSaved={saved} />}
         {page === 'referrals' && (
@@ -187,7 +176,6 @@ export function App({ session, logout }: { session?: Session; logout?: () => voi
         )}
         {page === 'reports' && (
           <WeeklyReport
-            scopes={session?.scopes}
             district={district}
             clients={clients}
             week={week}
@@ -214,7 +202,7 @@ export function App({ session, logout }: { session?: Session; logout?: () => voi
           revision={revision}
           onClose={() => setOverlay(null)}
           onPick={id => open(id, 'record')}
-          onLeave={leave}
+          onLeave={logout}
           onSaved={saved}
           retry={retry}
         />

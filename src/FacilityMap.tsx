@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Bus, ExternalLink, MapPin } from 'lucide-react';
+import { Feedback, useResource } from './serverShared';
+import { getFacilityDetail, getFacilityStops, getWalkLink } from './facilityApi';
+import { useSearchTerm } from './useSearchTerm';
 import { createFacilityMap, loadNaverMaps, mapClientId } from './naverMaps';
 import { naverPlaceLink, publicSources, publicWalkLink, type MappedPlace, type PublicStop } from './publicAccess';
 
@@ -127,7 +130,68 @@ function NaverMap({ site, stop, selectStop }: MapProps) {
   );
 }
 
-export function FacilityMap({ site }: { site: MappedPlace }) {
+interface FacilityMapProps {
+  site: MappedPlace & { fromServer?: boolean };
+  revision?: number;
+}
+
+export function FacilityMap({ site, revision = 0 }: FacilityMapProps) {
+  return site.fromServer
+    ? <ServerMap key={site.id} id={site.id} revision={revision} />
+    : <MapContent site={site} />;
+}
+
+function ServerMap({ id, revision }: { id: string; revision: number }) {
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState('');
+  const term = useSearchTerm(query);
+  const detail = useResource(JSON.stringify(['facility', id, revision, attempt]), signal => getFacilityDetail(id, signal));
+  const stopKey = query.trim() === term ? JSON.stringify(['stops', id, term, revision, attempt]) : null;
+  const nearby = useResource(stopKey, signal => getFacilityStops(id, term, signal));
+  const retry = () => setAttempt(n => n + 1);
+  if (!detail.value) return <div className="panel-body"><Feedback error={detail.error} retry={retry} /></div>;
+
+  const source = nearby.value?.source;
+  const stopFilter = (
+    <>
+      <input
+        type="search"
+        className="input"
+        aria-label="정류장 이름 검색"
+        placeholder="정류장 이름 검색"
+        maxLength={100}
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+      />
+      {!nearby.value && <Feedback error={nearby.error} retry={retry} />}
+      {nearby.value && !nearby.value.stops.length && <p className="tiny">조건에 맞는 정류장이 없습니다.</p>}
+      {source && (
+        <small>
+          {/^https:\/\//i.test(source.source_url)
+            ? <a className="source-link" href={source.source_url} target="_blank" rel="noreferrer">{source.source}</a>
+            : source.source}
+          {' · '}{source.reference_date || source.reference_month || '기준일 미제공'}
+        </small>
+      )}
+    </>
+  );
+  return <MapContent site={{ ...detail.value, stops: nearby.value?.stops }} stopFilter={stopFilter} />;
+}
+
+function ServerWalkLink({ originId, destinationId }: { originId: string; destinationId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const { value: url, error } = useResource(JSON.stringify([originId, destinationId, attempt]),
+    signal => getWalkLink(originId, destinationId, signal));
+  if (error) return <button type="button" className="btn text" onClick={() => setAttempt(n => n + 1)}>카카오맵 경로 다시 조회</button>;
+  if (!url) return <span className="tiny" role="status">도보 경로 링크를 확인 중입니다…</span>;
+  return (
+    <a className="btn text" href={url} target="_blank" rel="noreferrer">
+      카카오맵 도보 길찾기 <ExternalLink size={15} aria-hidden="true" />
+    </a>
+  );
+}
+
+function MapContent({ site, stopFilter }: FacilityMapProps & { stopFilter?: ReactNode }) {
   const group = useId();
   const [selection, setSelection] = useState({ site: '', stop: '' });
   const selectedId = selection.site === site.id ? selection.stop : '';
@@ -142,6 +206,7 @@ export function FacilityMap({ site }: { site: MappedPlace }) {
         <div className="facility-location">
           <h3 aria-live="polite">{site.name}</h3>
           <p className="public-place"><MapPin size={16} aria-hidden="true" />{site.address || '주소 미제공'}</p>
+          {stopFilter && <div className="stop-filter">{stopFilter}</div>}
         </div>
         <NaverMap site={site} stop={stop} selectStop={selectStop} />
         {stop && (
@@ -173,6 +238,7 @@ export function FacilityMap({ site }: { site: MappedPlace }) {
             <ExternalLink size={15} /> 네이버 지도 도보 길찾기
           </a>
         )}
+        {site.fromServer && stop && <ServerWalkLink originId={stop.id} destinationId={site.id} />}
         {place && <a className="btn" href={place} target="_blank" rel="noreferrer">네이버 지도에서 위치 확인</a>}
         {stop && (
           <a className="btn text" href={publicSources.bis.url} target="_blank" rel="noreferrer">
@@ -182,7 +248,7 @@ export function FacilityMap({ site }: { site: MappedPlace }) {
       </div>
       {stop && (
         <p className="tiny public-access-note">
-          정류장과 시설 사이의 직선거리입니다. 실제 보행 경로는 네이버 지도에서 확인하세요.
+          정류장과 시설 사이의 직선거리입니다. 실제 보행 경로는 지도에서 확인하세요.
         </p>
       )}
     </div>

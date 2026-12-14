@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { facilitySources, loadCityFacilities } from '../src/facilityData.ts';
 import snapshot from '../public/changwon-facilities.json' with { type: 'json' };
-import population from '../src/city-population.json' with { type: 'json' };
 
-test('the public snapshot covers all 55 administrative areas including 117 Seongsan senior centers', async t => {
+test('추가 시설 파일은 서버 경로당을 제외하고 5개 구에서 필요한 정류장만 포함한다', async t => {
   const controller = new AbortController();
   t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
     assert.equal(url, '/changwon-facilities.json');
@@ -13,10 +12,8 @@ test('the public snapshot covers all 55 administrative areas including 117 Seong
   });
   const sites = await loadCityFacilities(controller.signal);
   const counts = {};
-  const expected = population.districts.flatMap(d => d.dongs.map(town => d.name + ' ' + town.name));
-  assert.equal(new Set(expected).size, 55);
-  assert.deepEqual(new Set(sites.map(s => s.district + ' ' + s.dong)), new Set(expected));
-  assert.equal(sites.filter(s => s.district === '성산구' && s.type === '경로당').length, 117);
+  assert.equal(new Set(sites.map(s => s.district)).size, 5);
+  assert.deepEqual(new Set(sites.flatMap(s => s.stops.map(stop => stop.id))), new Set(snapshot.stops.map(stop => stop.id)));
   assert.equal(new Set(sites.map(s => s.id)).size, sites.length);
 
   for (const site of sites) {
@@ -25,7 +22,7 @@ test('the public snapshot covers all 55 administrative areas including 117 Seong
     assert.ok(site.address.includes(site.district));
     assert.ok(Object.values(facilitySources).some(s => s.name === site.source_label && s.date === site.date));
   }
-  assert.deepEqual(counts, { 경로당: 1040, 마을회관: 19, 그늘막쉼터: 315, 건강증진센터: 3 });
+  assert.deepEqual(counts, { 마을회관: 19, 그늘막쉼터: 315, 건강증진센터: 3 });
 });
 
 test('each facility links to three distinct stops by straight-line distance, using unrounded metres for coverage', async t => {
@@ -46,7 +43,7 @@ test('each facility links to three distinct stops by straight-line distance, usi
       previous = stop.metres;
     }
   }
-  assert.equal(sites.filter(s => s.stops[0].within500m).length, 1360);
+  assert.equal(sites.filter(s => s.stops[0].within500m).length, 334);
 });
 
 test('missing files, invalid coordinates and unresolved stop IDs cannot yield verified facilities', async t => {

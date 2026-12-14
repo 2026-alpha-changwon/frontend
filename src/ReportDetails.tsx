@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { stamp } from './model';
-import { average, rate, reviewRate, snapshotRate, type Evidence, type Report } from './reporting';
+import { stamp, type Client } from './model';
+import { label } from './CaseEvidence';
+import { rate, reviewRate, snapshotRate, type ActivitySummary, type Evidence, type Report } from './reporting';
 
 interface ReportProps {
   report: Report;
   period: string;
+  clients?: Client[];
 }
 
 function hours(value?: number | null) {
@@ -24,9 +26,11 @@ function PrioritySummary({ report }: { report: Report }) {
   const { totals, top20, review, week_start } = report;
   const confirmationRate = snapshotRate(top20, week_start);
   const reasons = totals.reasons.map(([reason, count]) => reason + ' ' + count + '건').join(' · ');
-  const selection = top20
-    ? stamp(top20.snapshot_at) + ' 기준 유효 ' + top20.valid + '명, 미산정·만료 ' + top20.excluded + '명'
-    : '주초 기준 명단이 제공되지 않았습니다.';
+  const selection = report.unavailableReason === 'NO_ELIGIBLE_MEMBERS'
+    ? '주초에 유효한 위험점수가 있는 대상자가 없습니다.'
+    : top20
+      ? stamp(top20.snapshot_at) + ' 기준 유효 ' + top20.valid + '명, 미산정·만료 ' + top20.excluded + '명'
+      : '주초 기준 명단이 제공되지 않았습니다.';
 
   return (
     <section className="panel">
@@ -44,7 +48,8 @@ function PrioritySummary({ report }: { report: Report }) {
         {review && metric('검토 기록 누락', review.unmeasured + '건')}
         <p className="tiny">최종 유효 확정 중 담당자가 직접 확인한 계획을 셉니다.</p>
         {metric('방문 중 혜택 발굴', totals.visitDiscoveries == null ? '연결 미확인' : totals.visitDiscoveries + '건')}
-        {metric('미조치 사유', reasons || '해당 없음')}
+        {totals.noAction != null && metric('미조치 사유 기록', totals.noAction + '건')}
+        {reasons && <p className="tiny">{reasons}</p>}
         {metric('이동시간 20% 단축 목표', '미측정')}
         {metric('보고시간 30% 단축 목표', '미측정')}
       </div>
@@ -52,21 +57,19 @@ function PrioritySummary({ report }: { report: Report }) {
   );
 }
 
-function ReferralSummary({ report }: { report: Report }) {
+function ReferralSummary({ report, monthly = false }: { report: ActivitySummary; monthly?: boolean }) {
   const { totals, handoff } = report;
-  const activity = 'handoffs' in totals ? totals : undefined;
-  const fieldAverage = activity ? average(activity.handoffs) : handoff?.fieldAverage;
-  const requestAverage = activity ? average(activity.requestHours) : handoff?.requestAverage;
+  const period = monthly ? '월간' : '주간';
 
   return (
     <section className="panel">
       <div className="panel-head"><h2>연계 진행과 접수 시간</h2></div>
       <div className="panel-body">
-        {metric('주간 요청 중 완료', rate(totals.completed, totals.requested))}
-        {metric('이번 주 완료 건수', totals.completedThisWeek + '건')}
-        {metric('주간 요청 중 미접수', totals.unaccepted + '건')}
+        {metric(period + ' 요청 중 완료', rate(totals.completed, totals.requested, '산출 불가', totals.completionPercent))}
+        {metric(monthly ? '이번 달 완료 건수' : '이번 주 완료 건수', totals.completedThisWeek + '건')}
+        {metric(period + ' 요청 중 미접수', totals.unaccepted + '건')}
         <h3 className="indicator-title">위기 최초 저장 → 부서 첫 접수</h3>
-        {metric('72시간 이내 접수', handoff ? rate(handoff.within, handoff.measured, '미측정') : '미측정')}
+        {metric('72시간 이내 접수', handoff ? rate(handoff.within, handoff.measured, '미측정', handoff.percent) : '미측정')}
         {metric('평균 경과시간', hours(handoff?.average))}
         {handoff
           ? (
@@ -79,10 +82,10 @@ function ReferralSummary({ report }: { report: Report }) {
           )
           : <p className="tiny">위기 최초 저장일 기준의 연계 자료가 없어 주 지표를 측정할 수 없습니다.</p>}
         <h3 className="indicator-title">보조 지표</h3>
-        {metric('현장 연락부터 접수까지', hours(fieldAverage))}
-        {metric('연계 요청부터 접수까지', hours(requestAverage))}
+        {metric('현장 연락부터 접수까지', hours(handoff?.fieldAverage))}
+        {metric('연계 요청부터 접수까지', hours(handoff?.requestAverage))}
         <p className="tiny">
-          {activity ? '선택 주간의 위기 연락과 연계 요청을 각각 기준으로 계산했습니다.' : '위기 최초 저장일이 해당 주인 연계를 기준으로 합니다. 주말을 포함해 계산합니다.'}
+          위기 최초 저장일이 선택 기간에 속한 연계가 기준입니다. 다음 기간에 접수해도 반영하며 주말을 포함합니다.
         </p>
       </div>
     </section>
@@ -125,7 +128,15 @@ function Draft({ report, period }: ReportProps) {
   );
 }
 
-function EvidenceTable({ entries }: { entries?: Evidence[] }) {
+interface EvidenceProps {
+  entries: Evidence[];
+  clients?: Client[];
+  monthly?: boolean;
+}
+
+function EvidenceTable({ entries, clients, monthly }: EvidenceProps) {
+  const names = new Map(clients?.map(client => [client.id, client.name]));
+  const period = monthly ? '월간' : '주간';
   const columns = ['기록 번호', '대상자', '유형', '일시', '결과', '사유와 연결 기록'];
 
   return (
@@ -136,7 +147,7 @@ function EvidenceTable({ entries }: { entries?: Evidence[] }) {
       </div>
       {entries && (
         <div className="table-wrap responsive-records">
-          <table aria-label="주간 보고 근거 기록">
+          <table aria-label={period + ' 보고 근거 기록'}>
             <thead>
               <tr>
                 {columns.map(title => <th scope="col" key={title}>{title}</th>)}
@@ -146,23 +157,49 @@ function EvidenceTable({ entries }: { entries?: Evidence[] }) {
               {entries.map(entry => (
                 <tr key={entry.kind + entry.id}>
                   <td data-label={columns[0]} className="tiny">{entry.kind === '연계' ? '–' : entry.id}</td>
-                  <td data-label={columns[1]}>{entry.client || '비공개'}</td>
+                  <td data-label={columns[1]}>{names.get(entry.clientId) || '비공개'}</td>
                   <td data-label={columns[2]}>{entry.kind}</td>
                   <td data-label={columns[3]}>{stamp(entry.at)}</td>
-                  <td data-label={columns[4]}>{entry.result}</td>
-                  <td data-label={columns[5]}>{entry.reason || '–'} {entry.contact_id && ' · ' + entry.contact_id}</td>
+                  <td data-label={columns[4]}>{label(entry.result)}</td>
+                  <td data-label={columns[5]}>{entry.reason || '–'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {!entries.length && <p className="empty">선택 주간에 근거 기록이 없습니다.</p>}
+          {!entries.length && <p className="empty">선택 기간에 근거 기록이 없습니다.</p>}
         </div>
       )}
     </section>
   );
 }
 
-export function ReportDetails({ report, period }: ReportProps) {
+export function MonthlyDetails({ data, clients }: { data: ActivitySummary; clients?: Client[] }) {
+  const { totals } = data;
+  return (
+    <details className="monthly-details">
+      <summary>월간 활동·위기 접수 통계와 근거 기록</summary>
+      <div className="columns report-details">
+        <section className="panel">
+          <div className="panel-head"><h2>월간 활동</h2></div>
+          <div className="panel-body">
+            {metric('방문 확인', totals.visits + '건')}
+            {metric('전화 확인', totals.calls + '건')}
+            {metric('고유 성공 확인 대상자', totals.confirmed + '명')}
+            {metric('연락 실패·거부', totals.failures + '건')}
+            {metric('위기 발견', totals.crises + '건')}
+            {metric('미조치 사유 기록', totals.noAction + '건')}
+            {metric('연계 요청', totals.requested + '건')}
+            <p className="tiny">서버 조회 기준 {stamp(data.as_of_at)} (한국 시간)</p>
+          </div>
+        </section>
+        <ReferralSummary report={data} monthly />
+      </div>
+      <EvidenceTable entries={data.evidence} clients={clients} monthly />
+    </details>
+  );
+}
+
+export function ReportDetails({ report, period, clients }: ReportProps) {
   return (
     <>
       <div className="columns report-details">
@@ -170,7 +207,7 @@ export function ReportDetails({ report, period }: ReportProps) {
         <ReferralSummary report={report} />
       </div>
       <Draft report={report} period={period} />
-      <EvidenceTable entries={report.evidence} />
+      <EvidenceTable entries={report.evidence} clients={clients} />
     </>
   );
 }
